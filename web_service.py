@@ -20,7 +20,9 @@ def association(radar, vision, session):
 
 def analyze(dataset, session, start=0, end=None, step=1):
     """Explicit, bounded frame window for trajectory/coverage analysis."""
-    start, end, step = int(start), dataset.num_frames if end is None else int(end), int(step)
+    end = dataset.num_frames if end is None else end
+    if any(type(value) is not int for value in (start, end, step)):
+        raise ValueError("Analysis bounds and step must be integers")
     if start < 0 or end > dataset.num_frames or end <= start or step < 1:
         raise ValueError("Invalid analysis window")
     if len(range(start, end, step)) > 2000:
@@ -28,15 +30,23 @@ def analyze(dataset, session, start=0, end=None, step=1):
     radar_tracks, camera_tracks, points = {}, {}, []
     all_matches, all_vision, all_radar = [], [], []
     totals = {"radar": 0, "vision": 0, "matched": 0}
+    paired = {"frames": 0, "radar": 0, "vision": 0}
     errors = []
     for i in range(start, end, step):
-        radar, vision = dataset.objects(i)
+        radar, vision = dataset.observations(i)
+        comparable = radar is not None and vision is not None
+        radar, vision = radar or [], vision or []
         rp = np.asarray([[r.x, r.y] for r in radar], dtype=float).reshape(-1, 2)
         points.extend(rp.tolist())
         for obj in radar:
             radar_tracks.setdefault(str(obj.track_id), []).append([i, obj.x, obj.y])
         totals["radar"] += len(radar)
         totals["vision"] += len(vision)
+        if not comparable:
+            continue
+        paired["frames"] += 1
+        paired["radar"] += len(radar)
+        paired["vision"] += len(vision)
         if session.H is not None:
             result = associate_radar_vision(radar, vision, session.H, session.H_inv)
             totals["matched"] += result.num_matches
@@ -48,11 +58,13 @@ def analyze(dataset, session, start=0, end=None, step=1):
             for obj, xy in zip(vision, cp):
                 camera_tracks.setdefault(str(obj.track_id), []).append([i, float(xy[0]), float(xy[1])])
     coverage = estimate_radar_range(np.asarray(points, dtype=float).reshape(-1, 2)) if points else None
-    effective = compute_effective_detection_area(all_matches, all_vision, all_radar, session.H_inv) if session.H is not None else None
+    has_reference = session.H is not None and paired["vision"] > 0
+    effective = (compute_effective_detection_area(all_matches, all_vision, all_radar, session.H_inv)
+                 if has_reference else None)
     return {"window": {"start": start, "end": end, "step": step},
             "radar_tracks": radar_tracks, "camera_tracks": camera_tracks, "coverage": coverage,
-            "effective_area": effective, "metrics": {
-                **totals, "radar_recall": totals["matched"] / totals["vision"] if totals["vision"] and session.H is not None else None,
-                "radar_fp_rate": (totals["radar"] - totals["matched"]) / totals["radar"] if totals["radar"] and session.H is not None else None,
+            "effective_area": effective, "paired": paired, "metrics": {
+                **totals, "radar_recall": totals["matched"] / paired["vision"] if has_reference else None,
+                "radar_fp_rate": (paired["radar"] - totals["matched"]) / paired["radar"] if paired["radar"] and has_reference else None,
                 "mean_bev_error": float(np.mean(errors)) if errors else None,
-            }, "metric_scope": "association consistency; camera detections are a reference, not independent ground truth"}
+            }, "metric_scope": "association consistency on readable paired frames; camera detections are a reference, not independent ground truth"}

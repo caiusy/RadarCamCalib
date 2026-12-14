@@ -67,6 +67,8 @@ def compute_effective_detection_area(
     min_recall = cfg["min_recall"]
     blind_max = cfg["blind_zone_max_recall"]
 
+    if grid_size <= 0 or x_min >= x_max or y_min >= y_max or min_vc < 1:
+        raise ValueError("Grid requires positive size, increasing bounds and min_vision_count >= 1")
     nx = int(np.ceil((x_max - x_min) / grid_size))
     ny = int(np.ceil((y_max - y_min) / grid_size))
 
@@ -79,35 +81,25 @@ def compute_effective_detection_area(
         vobjs = all_vision_objects[frame_idx]
         matches = all_matches[frame_idx] if frame_idx < len(all_matches) else []
 
-        # Vision bottom centers → BEV
+        # The denominator is a vision observation, so place its match in the
+        # same cell, even if the radar observation is across a cell boundary.
+        rbev = all_radar_bev[frame_idx] if frame_idx < len(all_radar_bev) else []
+        matched_vision = {m.vision_idx for m in matches if 0 <= m.radar_idx < len(rbev)}
         bottom_uv = extract_vision_bottom_centers(vobjs)
-        if len(bottom_uv) > 0:
-            v_bev = project_image_to_radar(bottom_uv, H_inv)
-            for j in range(len(v_bev)):
-                vx, vy = v_bev[j]
-                ix = int((vx - x_min) / grid_size)
-                iy = int((vy - y_min) / grid_size)
-                if 0 <= ix < nx and 0 <= iy < ny:
+        if len(bottom_uv):
+            for j, (vx, vy) in enumerate(project_image_to_radar(bottom_uv, H_inv)):
+                if x_min <= vx < x_max and y_min <= vy < y_max:
+                    ix = int((vx - x_min) / grid_size)
+                    iy = int((vy - y_min) / grid_size)
                     vision_grid[ix, iy] += 1
+                    if j in matched_vision:
+                        matched_grid[ix, iy] += 1
 
-        # Radar points
-        if frame_idx < len(all_radar_bev) and len(all_radar_bev[frame_idx]) > 0:
-            rbev = all_radar_bev[frame_idx]
-            for k in range(len(rbev)):
-                rx, ry = rbev[k]
+        for rx, ry in rbev:
+            if x_min <= rx < x_max and y_min <= ry < y_max:
                 ix = int((rx - x_min) / grid_size)
                 iy = int((ry - y_min) / grid_size)
-                if 0 <= ix < nx and 0 <= iy < ny:
-                    radar_grid[ix, iy] += 1
-
-        # Matched radar points
-        for m in matches:
-            if frame_idx < len(all_radar_bev) and m.radar_idx < len(all_radar_bev[frame_idx]):
-                rx, ry = all_radar_bev[frame_idx][m.radar_idx]
-                ix = int((rx - x_min) / grid_size)
-                iy = int((ry - y_min) / grid_size)
-                if 0 <= ix < nx and 0 <= iy < ny:
-                    matched_grid[ix, iy] += 1
+                radar_grid[ix, iy] += 1
 
     # Compute recall grid
     recall_grid = np.zeros((nx, ny), dtype=np.float64)
@@ -121,9 +113,9 @@ def compute_effective_detection_area(
     blind_mask = sufficient_data & (recall_grid <= blind_max)
 
     # Convert masks to polygons
-    observed_polys = _mask_to_rect_polygons(observed_mask, x_min, y_min, grid_size)
-    effective_polys = _mask_to_rect_polygons(effective_mask, x_min, y_min, grid_size)
-    blind_polys = _mask_to_rect_polygons(blind_mask, x_min, y_min, grid_size)
+    observed_polys = _mask_to_rect_polygons(observed_mask, x_min, y_min, grid_size, x_max, y_max)
+    effective_polys = _mask_to_rect_polygons(effective_mask, x_min, y_min, grid_size, x_max, y_max)
+    blind_polys = _mask_to_rect_polygons(blind_mask, x_min, y_min, grid_size, x_max, y_max)
 
     result = {
         "version": "1.0",
@@ -152,6 +144,8 @@ def _mask_to_rect_polygons(
     x_min: float,
     y_min: float,
     grid_size: float,
+    x_max: float = float("inf"),
+    y_max: float = float("inf"),
 ) -> List[List[List[float]]]:
     """Convert a 2D boolean mask to rectangular polygon vertices.
 
@@ -168,41 +162,13 @@ def _mask_to_rect_polygons(
         List of polygons, each polygon is a list of [x, y] vertices.
     """
     polygons = []
-    nx, ny = mask.shape
-
-    # Group connected cells into simple polygons using contours
-    try:
-        import cv2
-        mask_uint8 = mask.astype(np.uint8) * 255
-        # Transpose because cv2 uses (rows=y, cols=x)
-        mask_img = mask_uint8.T
-        contours, _ = cv2.findContours(
-            mask_img, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE
-        )
-        for cnt in contours:
-            if len(cnt) < 3:
-                continue
-            poly = []
-            for pt in cnt:
-                px, py = pt[0]
-                real_x = x_min + px * grid_size
-                real_y = y_min + py * grid_size
-                poly.append([round(real_x, 2), round(real_y, 2)])
-            if len(poly) >= 3:
-                polygons.append(poly)
-    except Exception:
-        # Fallback: output individual cell rectangles
-        for ix in range(nx):
-            for iy in range(ny):
-                if mask[ix, iy]:
-                    x0 = x_min + ix * grid_size
-                    y0 = y_min + iy * grid_size
-                    x1 = x0 + grid_size
-                    y1 = y0 + grid_size
-                    polygons.append([
-                        [x0, y0], [x1, y0], [x1, y1], [x0, y1],
-                    ])
-
+    # Cell edges, not contours through cell centers: keep isolated cells,
+    # one-cell-wide strips and holes, and clip a partial final cell.
+    for ix, iy in np.argwhere(mask):
+        x0 = float(x_min + ix * grid_size)
+        y0 = float(y_min + iy * grid_size)
+        x1, y1 = min(x0 + grid_size, x_max), min(y0 + grid_size, y_max)
+        polygons.append([[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
     return polygons
 
 

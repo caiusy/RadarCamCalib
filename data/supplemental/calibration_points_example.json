@@ -1,4 +1,5 @@
 {
+  "point_source": "example",
   "description": "作者制作的最小雷达-相机点对样例，用于 Web 工作台导入回归。",
   "coordinate_system": {
     "radar": "x=lateral metres, y=forward metres",

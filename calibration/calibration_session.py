@@ -5,6 +5,7 @@ Holds matched points, computes homography, stores results.
 This is a pure logic class with no UI dependency.
 """
 
+from dataclasses import replace
 from typing import List, Optional
 import numpy as np
 
@@ -55,6 +56,13 @@ class CalibrationSession:
         """Current inverse homography matrix, or None."""
         return self.result.H_inv if self.result else None
 
+    def _invalidate(self):
+        """Edits invalidate both the fit and its per-row diagnostics."""
+        self.result = None
+        for point in self.matched_points:
+            point.inlier = None
+            point.reprojection_error = None
+
     def add_point(self, radar_x: float, radar_y: float,
                   image_u: float, image_v: float):
         """Add a matched point pair.
@@ -69,6 +77,8 @@ class CalibrationSession:
             radar_x=radar_x, radar_y=radar_y,
             image_u=image_u, image_v=image_v,
         )
+        if self.result is not None:
+            self._invalidate()
         self.matched_points.append(point)
 
     def remove_point(self, index: int):
@@ -79,6 +89,7 @@ class CalibrationSession:
         """
         if 0 <= index < len(self.matched_points):
             self.matched_points.pop(index)
+            self._invalidate()
 
     def clear_points(self):
         """Remove all matched point pairs and reset result."""
@@ -91,7 +102,8 @@ class CalibrationSession:
         Args:
             points: New list of matched points.
         """
-        self.matched_points = list(points)
+        self.matched_points = [replace(p) for p in points]
+        self._invalidate()
 
     def _get_point_arrays(self):
         """Extract radar and image point arrays from matched points.
@@ -125,12 +137,19 @@ class CalibrationSession:
                 f"At least 4 matched points required, have {self.num_points}"
             )
 
+        if not np.isfinite(self.ransac_threshold) or self.ransac_threshold <= 0:
+            raise ValueError("RANSAC threshold must be a positive finite pixel distance")
         radar_pts, image_pts = self._get_point_arrays()
+        for name, pts in (("radar", radar_pts), ("image", image_pts)):
+            if not np.isfinite(pts).all():
+                raise ValueError(f"{name} coordinates must be finite")
+            if len(np.unique(pts, axis=0)) < 4 or np.linalg.matrix_rank(pts - pts[0]) < 2:
+                raise ValueError(f"Need 4 distinct {name} points not all on one line")
 
         # Compute homography with RANSAC
         H, mask = compute_homography(radar_pts, image_pts, self.ransac_threshold)
-        if H is None:
-            raise ValueError("Homography computation failed")
+        if H is None or not np.isfinite(H).all() or np.linalg.matrix_rank(H) < 3:
+            raise ValueError("Homography computation failed; spread points across both axes")
 
         H_inv = invert_homography(H)
 
@@ -139,6 +158,8 @@ class CalibrationSession:
 
         # Update matched points with error and inlier info
         inlier_mask = mask.ravel().astype(bool) if mask is not None else np.ones(len(errors), dtype=bool)
+        if not np.isfinite(H_inv).all() or not np.isfinite(errors).all() or inlier_mask.sum() < 4:
+            raise ValueError("Invalid homography or fewer than 4 inliers")
         for i, point in enumerate(self.matched_points):
             point.reprojection_error = float(errors[i])
             point.inlier = bool(inlier_mask[i])
@@ -151,7 +172,7 @@ class CalibrationSession:
         self.result = CalibrationResult(
             H=H,
             H_inv=H_inv,
-            matched_points=self.matched_points,
+            matched_points=[replace(p) for p in self.matched_points],
             mean_error=mean_error,
             max_error=max_error,
             inlier_mask=inlier_mask,
