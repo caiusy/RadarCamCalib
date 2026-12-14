@@ -1,85 +1,1113 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RadarCamCalib · Signal Workbench</title>
-  <style>
-    :root { --ink:#eef2f4; --muted:#8c9aa3; --line:#27323a; --panel:#11191f; --panel2:#17232a; --bg:#091015; --hot:#ff7048; --cyan:#66e3d0; --lime:#c5f276; --yellow:#ffd166; }
-    * { box-sizing:border-box } body { margin:0; min-width:1120px; background:radial-gradient(circle at 80% -10%,#20353a 0,#0b151b 38%,#080d12 80%); color:var(--ink); font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace; }
-    body:before { content:""; position:fixed; inset:0; pointer-events:none; opacity:.11; background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px); background-size:36px 36px; mask-image:linear-gradient(to bottom,black,transparent 90%); }
-    header { height:74px; display:flex; align-items:center; justify-content:space-between; padding:0 28px; border-bottom:1px solid var(--line); background:rgba(9,16,21,.88); position:sticky; top:0; z-index:5; backdrop-filter:blur(18px); }
-    .brand { display:flex; align-items:center; gap:13px; letter-spacing:.04em; } .mark { width:35px; height:35px; border:1px solid var(--cyan); border-radius:50%; position:relative; box-shadow:0 0 25px #66e3d044; } .mark:after { content:""; position:absolute; width:7px;height:7px;border-radius:50%; background:var(--hot); top:7px;left:15px; box-shadow:0 0 15px var(--hot); } .brand b { font:600 18px Georgia,serif; letter-spacing:.02em; } .brand small { display:block;color:var(--muted);font-size:10px;margin-top:2px; }
-    .top-status { display:flex;align-items:center;gap:10px;color:var(--muted); } .dot { width:8px;height:8px;border-radius:50%;background:var(--lime);box-shadow:0 0 12px var(--lime); } .kbd { color:#dbe6e8;border:1px solid #3b4b54;background:#17232a;padding:3px 6px;border-radius:3px; }
-    main { display:grid; grid-template-columns:252px minmax(560px,1fr) 270px; gap:15px; padding:18px 20px 26px; max-width:1800px; margin:auto; }
-    aside,.panel { background:linear-gradient(145deg,rgba(22,33,41,.93),rgba(12,19,24,.96)); border:1px solid var(--line); border-radius:11px; box-shadow:0 20px 60px #0005; }
-    aside { padding:16px; align-self:start; } .eyebrow { color:var(--cyan);font-size:10px;letter-spacing:.17em;text-transform:uppercase; } h2 { margin:5px 0 18px;font:600 23px/1.05 Georgia,serif; } h3 { margin:0 0 10px;font-size:12px;color:#dce8e8;letter-spacing:.08em; } label { display:block;color:var(--muted);font-size:10px;margin:12px 0 5px; } input { width:100%; background:#0a1116;border:1px solid #30404a;color:var(--ink);border-radius:5px;padding:9px 10px;font:inherit;outline:none; } input:focus { border-color:var(--cyan); box-shadow:0 0 0 3px #66e3d014; } button { cursor:pointer;border:1px solid #3b5058;background:#1b2a31;color:var(--ink);border-radius:5px;padding:9px 10px;font:600 11px inherit;transition:.16s ease; } button:hover { transform:translateY(-1px);border-color:var(--cyan);background:#203a3d; } button.primary { background:var(--hot); color:#1d120e;border-color:var(--hot); } button.ghost { background:transparent; } .row { display:flex;gap:7px; } .row>* { flex:1; } .divider { height:1px;background:var(--line);margin:18px 0; } .hint { color:var(--muted);font-size:10px;margin:12px 0 0; }
-    .workspace { min-width:0; } .hero { padding:3px 3px 15px; display:flex;justify-content:space-between;align-items:end; } .hero h1 { margin:0;font:500 26px Georgia,serif;letter-spacing:-.02em; } .hero p { margin:4px 0 0;color:var(--muted);font-size:11px; } .frame-readout { color:var(--yellow);font-size:12px; }
-    .views { display:grid;grid-template-columns:1fr 1fr;gap:12px; } .panel { overflow:hidden; } .panel-head { padding:11px 13px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center; } .panel-head span { color:var(--muted);font-size:10px; } canvas { width:100%;display:block;background:#071017;cursor:crosshair; } #imageCanvas { aspect-ratio:16/9; } #bevCanvas { aspect-ratio:1/1;cursor:default; } .legend { display:flex;gap:12px;padding:9px 13px;color:var(--muted);font-size:10px; } .legend i { display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px; } .telemetry { margin-top:12px;padding:13px;border-radius:10px;background:#0d171c;border:1px solid var(--line);min-height:60px;color:var(--muted);font-size:11px; }
-    .metrics { display:grid;gap:10px; } .metric { padding:13px;border:1px solid var(--line);border-radius:8px;background:#0c151b;position:relative;overflow:hidden; } .metric:before { content:"";position:absolute;top:0;left:0;right:0;height:2px;background:var(--cyan); } .metric.hot:before { background:var(--hot); } .metric b { display:block;font-size:23px;font-weight:400;color:var(--ink);margin-top:3px; } .metric span { color:var(--muted);font-size:10px; } .matrix { margin-top:14px;overflow:auto;max-height:190px;border:1px solid var(--line);border-radius:6px; } table { border-collapse:collapse;width:100%;font-size:10px; } th,td { padding:7px 8px;border-bottom:1px solid #203039;text-align:left;white-space:nowrap; } th { color:var(--cyan);font-weight:400;position:sticky;top:0;background:#101b20; } .empty { color:var(--muted);padding:18px;text-align:center;font-size:11px; } .log { margin-top:13px;color:var(--muted);font-size:10px;min-height:35px; }
-    .progress { height:3px;background:#1f2d33;border-radius:5px;overflow:hidden;margin-top:10px; } .progress i { display:block;height:100%;width:0;background:linear-gradient(90deg,var(--hot),var(--yellow));transition:width .25s; }
-    @media(max-width:1200px){ body{min-width:900px} main{grid-template-columns:220px minmax(480px,1fr) 230px;gap:10px;padding:12px} }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10161c">
+<meta name="referrer" content="no-referrer">
+<title>RadarCamCalib · 雷视标定工作台</title>
+<link rel="icon" href="data:,">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#10161c;--panel:#171f27;--deep:#0c1319;--line:#2b3944;
+  --text:#e5ecf0;--dim:#a3b3c1;--aqua:#5ae0c8;--amber:#f9bf73;
+  --bad:#ff987e;--blue:#8fbfff;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 system-ui,-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif}
+input,select,button{font:inherit;color:inherit;min-width:0;max-width:100%}
+button,summary,input[type=checkbox],input[type=range]{cursor:pointer}
+button,input:not([type=checkbox],[type=range]),select{
+  min-height:38px;border:1px solid #41505c;background:var(--deep);padding:7px 11px;border-radius:7px
+}
+button{background:#22303b;font-size:13px;line-height:1.35;font-weight:550;transition:background .13s}
+button:hover:not(:disabled){background:#304350;border-color:var(--dim)}
+button.accent{color:#062d2a;background:var(--aqua);border-color:var(--aqua);font-weight:700}
+button.accent:hover:not(:disabled){background:#8debd7}
+button.active,button[aria-pressed=true]{background:#1b3838;border-color:var(--aqua);color:var(--aqua)}
+button.quiet{background:transparent}
+button:disabled,input:disabled,select:disabled{opacity:.47;cursor:default}
+button.small{font-size:12px;min-height:32px;padding:5px 9px}
+button.danger{color:var(--bad)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+::placeholder{color:#8495a5}
+input[type=number],.mono,.kicker,.value,.data td,.readout{font-family:var(--mono);font-variant-numeric:tabular-nums}
+input[type=checkbox],input[type=range]{accent-color:var(--aqua)}
+input[type=checkbox]{margin:0;width:16px;height:16px;vertical-align:middle}
+input[type=range]{width:100%;min-width:50px;height:25px;flex:1}
+fieldset{margin:0;border:0;padding:0;min-width:0}
+h1,h2,h3,p{margin:0} h1{font-size:19px;letter-spacing:-.5px} h2{font-size:16px} h3{font-size:14px}
+a{color:var(--aqua)} [hidden]{display:none!important}
+.muted,small{color:var(--dim);font-size:12px}
+.aqua{color:var(--aqua)}.gold{color:var(--amber)}.bad{color:var(--bad)}
+.row,.actions,.split,.title,.raw{display:flex;align-items:center;gap:10px}
+.row,.actions,.split{flex-wrap:wrap}.split{justify-content:space-between}.raw>*{min-width:0}
+header{background:#141c23;border-bottom:1px solid var(--line)}
+.wrap,main{max-width:1720px;margin:auto;padding:0 clamp(15px,2.4vw,42px)}
+.wrap{min-height:68px;display:flex;align-items:center;gap:20px;justify-content:space-between;padding-block:13px}
+.brand{white-space:nowrap}
+.brand h1 span{margin-left:13px;font-size:13px;font-weight:500;letter-spacing:.08em;color:#b3c1cb}
+.logo{display:block;flex-shrink:0}
+.status,.tag{display:inline-flex;align-items:center;gap:7px;font-size:12px;line-height:1.5;max-width:100%}
+.status:before{content:"";width:7px;height:7px;border-radius:100%;background:currentColor;box-shadow:0 0 0 4px #77e4cd12}
+.status{color:var(--dim)}.status.ok{color:var(--aqua)}.status.bad{color:var(--bad)}
+.tag{padding:3px 8px;border-radius:5px;background:#25333f;color:#bbcad4}
+.tag.example{color:#f4cc94;background:#3a3024}
+.source-name{font:13px var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:32vw}
+main{padding-block:17px 28px}
+#bar{margin-bottom:15px;min-height:37px}
+#sourceNote,#log{overflow-wrap:anywhere}
+#sourceNote{margin:-5px 0 14px;color:var(--amber)}
+.kicker{font-size:11px;letter-spacing:.1em;color:var(--aqua);font-weight:600}
+.card{border:1px solid var(--line);border-radius:11px;background:var(--panel);min-width:0;overflow:hidden}
+.pad{padding:16px 18px}
+.grid{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) 323px;align-items:start}
+.work{min-width:0;display:grid;gap:13px}
+.panes{display:grid;grid-template-columns:minmax(0,1.68fr) minmax(0,1fr);background:var(--line);gap:1px}
+.pane{background:#0a1117;min-width:0;position:relative}
+.pane .head{padding:10px 13px;min-height:50px;background:#18222c;gap:5px}
+.pane .head span.mono{font-size:11px;color:var(--dim)}
+.viewport{width:100%;height:clamp(293px,26vw,492px);position:relative}
+canvas{display:block;width:100%;height:100%;touch-action:manipulation}
+.picking canvas{cursor:crosshair}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 45%,#203139b8,transparent 85%);text-align:center;padding:14px;pointer-events:none}
+.empty h2{font-size:17px;font-weight:600;margin:13px 0 5px}
+.empty p{max-width:350px;line-height:1.65}
+.empty button{pointer-events:auto;margin-top:14px}
+.legend{padding:7px 11px;font-size:12px;color:#bccbd4;background:#111922;gap:11px;min-height:47px;border-top:1px solid var(--line)}
+.legend label{display:inline-flex;align-items:center;gap:6px}
+.readout{font-size:12px;display:inline-block}
+#frameReadout{min-width:85px;text-align:right;color:#eff7ff}
+#frameNumber{width:82px;min-height:34px;padding:5px 6px}
+.transport{border-top:1px solid var(--line);padding:11px 14px;display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.transport .slider{flex:1 1 120px}
+.transport button{padding:6px 10px;min-width:38px}
+.barMessage{padding:12px 15px;background:#182a31;color:#dbefe9;font-size:13px;border-top:1px solid #31505a;min-height:46px}
+.barMessage.alert{color:#ffb89d;background:#32231f;border-color:#694239}
+#log{line-height:1.65;flex:1 1 210px}
+.tool{display:grid;gap:13px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.metric{background:var(--deep);padding:10px 12px;min-width:0}
+.metric span{font-size:12px;color:#b6c6d1;display:block}
+.value{font-size:23px;line-height:1.35;display:block;margin-top:3px;letter-spacing:-.8px;font-weight:500;overflow-wrap:anywhere}
+.progress{background:#25323d;height:4px;border-radius:3px;overflow:hidden;margin-top:7px}
+.progress i{display:block;width:0;height:100%;background:var(--aqua);transition:width .14s}
+.rule{height:1px;background:var(--line);margin-block:2px}
+#threshold{width:80px}
+#computeBtn,#pairBtn{width:100%}
+.stack{display:grid;gap:9px}
+.inline{display:flex;gap:7px;align-items:center}
+.inline>button{flex:1}
+.warnBox{font-size:12px;padding:10px 11px;background:#101a21;border-radius:6px;color:var(--dim)}
+.warnBox.gold{background:#372d22;color:#ffcd95}
+#pointControls{margin-top:3px}
+#pointControls label,.field{font-size:12px;color:var(--dim);display:grid;gap:5px}
+.field>:is(input,select),#pointControls :is(input,select){font-size:14px;width:100%;color:var(--text)}
+#cameraPixel{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.matrix{font-family:var(--mono);font-size:12px;background:var(--deep);border-radius:6px;margin:7px 0 0;padding:9px;overflow:auto}
+.register{padding:13px 15px;gap:9px}
+.tableWrap{max-height:315px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 12px;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{color:#adc0ce;position:sticky;top:0;z-index:1;font-size:12px;font-weight:500;background:#202c36}
+td{font-size:12px}tbody tr:last-child td{border-bottom:0}
+tbody tr.chosen{background:#1d393e}
+td button.rowId{min-width:45px}
+.res{width:45px;height:4px;display:inline-block;vertical-align:middle;background:#293947;margin-left:7px;border-radius:4px;overflow:hidden}
+.res i{height:100%;display:block;background:currentColor}
+.placeholder{padding:19px 15px;border-top:1px solid var(--line);color:var(--dim);font-size:13px}
+#analysis{margin-top:14px;padding:16px 18px}
+#windowInputs{display:grid;grid-template-columns:repeat(3,minmax(90px,158px)) auto auto;align-items:end;justify-content:start;gap:10px;margin:11px 0 7px}
+#report{margin-top:15px;border-top:1px solid var(--line);padding-top:15px}
+#report .metrics{grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:10px}
+#report .value{font-size:19px}
+#scope{padding:11px 0 0}
+#foot{padding:14px 0 0;line-height:1.75}
+dialog{border:1px solid #46545f;color:var(--text);border-radius:15px;background:#18222a;width:540px;max-width:calc(100% - 24px);padding:21px;max-height:90dvh}
+dialog::backdrop{background:#060b10bb;backdrop-filter:blur(3px)}
+dialog h2{font-size:19px}
+dialog form{display:grid;gap:15px}
+summary{color:#cedee9;font-size:13px}
+details[open]>summary{margin-bottom:10px}
+#loadError{overflow-wrap:anywhere;font-size:13px}
+dialog .actions{justify-content:flex-end}
+@media(max-width:1190px){
+  .grid{grid-template-columns:minmax(0,1fr) 276px}.pad{padding:14px}
+  .pane .head{padding:8px 10px;min-height:66px;align-content:center}
+  .legend{min-height:59px;align-content:center}.viewport{height:280px}
+}
+@media(max-width:980px){
+  .grid{grid-template-columns:1fr}.tool{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:15px 20px}
+  .tool>:first-child,.tool>#pointControls{grid-column:1/-1}
+  .work{display:contents}.tool{grid-row:2}
+  .pane .head{min-height:58px}.source-name{max-width:46vw}.brand h1 span{display:none}
+  #windowInputs{grid-template-columns:repeat(3,minmax(0,1fr))} .viewport{height:34vw}
+}
+@media(max-width:670px){
+  .wrap{padding-block:10px;gap:7px;flex-wrap:wrap}.brand h1{font-size:17px}
+  .top-status{font-size:12px}.source-name{max-width:70vw}
+  #bar{gap:8px}.panes{grid-template-columns:1fr}.viewport{height:clamp(195px,55vw,350px)}
+  .bev .viewport{height:clamp(223px,65vw,315px)}
+  .pane .head{min-height:42px}.legend{min-height:37px}
+  .tool{grid-template-columns:1fr}
+  #windowInputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #report .metrics{grid-template-columns:1fr 1fr} #report .metric:last-child{grid-column:1/-1}
+  .row,.actions,.split,.raw{gap:8px}
+  .transport{gap:9px;padding:10px}.transport .slider{flex:1 1 100%}
+  .transport #frameSlider{order:3}
+  .register{padding:12px}.register button{min-height:37px}
+  .empty h2{font-size:15px;margin-top:6px}.empty button{margin-top:8px}
+  .empty svg{height:35px}
+  .status{margin-left:5px}.headerActions button{font-size:12px;padding-inline:8px}
+  .metric .value{font-size:21px}.headerActions{gap:8px}
+  header .wrap{padding-bottom:10px}
+  #analysis{padding:13px} th,td{padding:7px 10px}
+}
+@media(max-width:405px){
+  .wrap{padding-inline:13px}main{padding:12px}
+  header .status{font-size:11px}.source-name{max-width:60vw}
+  .row.brand{gap:5px}.brand svg{width:28px}
+  .pane .head{min-height:45px} .legend.row{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
-<header><div class="brand"><div class="mark"></div><div><b>RadarCamCalib</b><small>FIELD CALIBRATION / WEB WORKBENCH 02</small></div></div><div class="top-status"><span class="dot"></span><span id="serviceStatus">LOCAL SERVICE READY</span><span class="kbd">SSH TUNNEL</span></div></header>
-<main>
-  <aside>
-    <div class="eyebrow">01 / workspace</div><h2>数据入口</h2>
-    <label for="dataset">数据集目录</label><input id="dataset" placeholder="/home/caius/datasets/scene" />
-    <label for="syncFolder">同步目录</label><input id="syncFolder" value="sync" />
-    <label for="cameraTracks">ES-MEOT ByteTrack NPY（可选）</label><input id="cameraTracks" placeholder="/home/caius/.../output-keypoints-ByteTrack.npy" />
-    <label for="videoPath">ES-MEOT 视频（可选）</label><input id="videoPath" placeholder="/home/caius/.../video.mp4" />
-    <button class="primary" id="loadBtn" style="width:100%;margin-top:12px">加载当前数据集</button>
-    <p class="hint">数据留在运行服务器。浏览器只请求当前帧。</p>
-    <div class="divider"></div><div class="eyebrow">02 / point pairs</div><h3>空间标定</h3>
-    <button id="pairBtn" style="width:100%">开始点对选择</button>
-    <div class="row" style="margin-top:7px"><button id="clearBtn" class="ghost">清除点对</button><button id="importBtn" class="ghost">导入 JSON</button></div>
-    <input type="file" id="fileInput" accept=".json" hidden>
-    <label for="threshold">RANSAC 阈值 / px</label><input id="threshold" value="5" type="number" step="0.5" min="0.5">
-    <button id="computeBtn" class="primary" style="width:100%;margin-top:12px">计算 Homography</button>
-    <button id="exportBtn" class="ghost" style="width:100%;margin-top:7px">导出标定 JSON</button>
-    <div class="divider"></div><div class="eyebrow">03 / analysis</div><h3>轨迹与覆盖</h3>
-    <div class="row"><input id="startFrame" type="number" value="0" min="0"><input id="endFrame" type="number" placeholder="末帧"><input id="stepFrame" type="number" value="1" min="1"></div>
-    <button id="analyzeBtn" style="width:100%;margin-top:9px">分析窗口</button>
-    <p id="log" class="log">等待数据集。快捷键 ← / → 回放帧。</p>
-  </aside>
-  <section class="workspace">
-    <div class="hero"><div><h1>Calibration cockpit</h1><p>Radar ↔ camera geometry, synchronized one frame at a time.</p></div><div class="frame-readout" id="frameReadout">FRAME — / —</div></div>
-    <div class="views">
-      <div class="panel"><div class="panel-head"><b>CAMERA / RAW PIXELS</b><span id="imageMeta">no image</span></div><canvas id="imageCanvas" width="1280" height="720"></canvas><div class="legend"><span><i style="background:var(--hot)"></i>radar projection</span><span><i style="background:var(--cyan)"></i>vision bbox</span><span><i style="background:var(--yellow)"></i>matched point</span></div></div>
-      <div class="panel"><div class="panel-head"><b>RADAR / BEV PLANE</b><span>x lateral · y forward</span></div><canvas id="bevCanvas" width="640" height="640"></canvas><div class="legend"><span><i style="background:var(--hot)"></i>radar tracks</span><span><i style="background:var(--lime)"></i>pair candidates</span></div></div>
+<header>
+  <div class="wrap">
+    <div class="row brand">
+      <svg width="34" height="34" viewBox="0 0 36 36" class="logo" fill="none" aria-hidden="true">
+        <rect x="2" y="2" width="32" height="32" rx="9" stroke="#416c6e" fill="#122c32"/>
+        <path d="M7 23L13 11H23L29 23M8 23H28M18 7V29" stroke="#5ae0c8" stroke-width="1.65"/>
+        <circle cx="18" cy="18" r="3.4" fill="#f9bf73" stroke="#132e31" stroke-width="1.5"/>
+      </svg>
+      <h1>RadarCamCalib<span>雷视标定工作台</span></h1>
     </div>
-    <div class="telemetry" id="telemetry">Load a synchronized dataset to inspect radar objects and camera detections.</div>
+    <div class="row headerActions">
+      <span class="status" id="serviceStatus" role="status">连接中</span>
+      <button class="quiet small" id="retryBtn" hidden>重新连接</button>
+      <button class="small" id="openBtn">选择数据集</button>
+      <button class="accent small" id="exportBtn" disabled>导出标定</button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="split" id="bar">
+    <div class="row">
+      <span id="sourceTag" class="tag">未加载</span>
+      <b id="sourceName" class="source-name">等待数据集</b>
+      <small id="sourceDetails"></small>
+    </div>
+    <div class="row">
+      <button class="small quiet" id="exampleBtn" disabled>试用 8 组示例点</button>
+      <button class="small" id="importBtn" disabled>导入点对 JSON</button>
+      <input type="file" id="fileInput" accept=".json,application/json" hidden>
+    </div>
+  </div>
+  <p id="sourceNote" class="muted" hidden></p>
+  <div class="grid">
+    <section class="work" aria-label="同帧对照与点对">
+      <div class="card" id="workspace">
+        <div class="panes" id="panes">
+          <div class="pane">
+            <div class="head split">
+              <div class="row"><span class="kicker">01</span><h2>相机</h2></div>
+              <span class="mono" id="imageMeta">等待画面</span>
+            </div>
+            <div class="viewport">
+              <canvas id="imageCanvas" aria-label="原始图像坐标系。点选雷达后在图像上点击，也可在配对栏填入像素。"></canvas>
+              <div class="empty" id="cameraBlank">
+                <svg width="70" height="50" viewBox="0 0 70 50" fill="none" aria-hidden="true">
+                  <path d="M3 15V4H17M53 4H67V15M3 35V46H17M53 46H67V35" stroke="#569a9d" stroke-width="1.6"/>
+                  <path d="M11 42L29 21H41L59 42M35 23V30M35 34V41" stroke="#83c9c6" stroke-width="1.5"/>
+                  <path d="M11 19H59" stroke="#54737e" stroke-dasharray="3 3"/>
+                </svg>
+                <h2 id="blankTitle">从一段同步记录开始</h2>
+                <p class="muted" id="blankHint">读取服务器上的目录，或用样例体验标定。<br>原始数据不随导出文件打包。</p>
+                <button class="accent" id="chooseBtn">加载本地数据</button>
+              </div>
+            </div>
+            <div class="legend row">
+              <label><input id="showVision" type="checkbox" checked>视觉框</label>
+              <label><input id="showRadar" type="checkbox" checked>雷达投影</label>
+              <label><input id="showPairs" type="checkbox" checked>标定点</label>
+              <span class="mono gold" id="pixelText"></span>
+            </div>
+          </div>
+          <div class="pane bev">
+            <div class="head split">
+              <div class="row"><span class="kicker">02</span><h2>雷达 · BEV</h2></div>
+              <span class="mono" id="bevMeta">x 横向 · y 前向</span>
+            </div>
+            <div class="viewport">
+              <canvas id="bevCanvas" aria-label="雷达平面，X 横向、Y 前向，单位米。可单独展开横轴辅助选点。点击雷达目标或从下拉菜单选择。"></canvas>
+            </div>
+            <div class="legend row">
+              <span class="gold">● 雷达</span><span class="aqua">◇ 点对</span>
+              <label><input id="showTraces" type="checkbox" disabled>轨迹及覆盖</label>
+              <button id="stretch" class="small quiet" title="仅展开 x 轴，返回等比例可检查实际几何关系" aria-pressed="false">展开 x</button>
+              <button id="fitBev" class="small quiet" title="按当前观测缩放 BEV">适配</button>
+            </div>
+          </div>
+        </div>
+        <div class="transport">
+          <div class="raw">
+            <button id="previous" title="上一帧 · ←" aria-label="上一帧" disabled>←</button>
+            <button id="play" disabled>播放</button>
+            <button id="next" title="下一帧 · →" aria-label="下一帧" disabled>→</button>
+          </div>
+          <input type="range" id="frameSlider" class="slider" min="0" max="0" value="0" disabled aria-label="帧索引，0 起始">
+          <input id="frameNumber" type="number" min="0" value="0" aria-label="跳转到帧索引，0 起始" disabled>
+          <span class="readout" id="frameReadout">未载入</span>
+        </div>
+        <div class="barMessage split" id="message">
+          <p role="status" id="log" aria-live="polite">连接本地服务…</p>
+          <button class="small quiet" id="cancelPick" hidden>取消选点</button>
+        </div>
+      </div>
+      <section class="card">
+        <div class="register split">
+          <div class="title"><h2>点对记录</h2><span class="tag" id="pairTag">会话</span></div>
+          <div class="row">
+            <button class="small quiet" disabled id="sortBtn" aria-pressed="false">大误差在前</button>
+            <button class="small" disabled id="undoBtn">撤销</button>
+            <button class="small danger quiet" disabled id="clearBtn">清空</button>
+          </div>
+        </div>
+        <div id="pairTable" class="tableWrap" tabindex="0" aria-label="点对明细"></div>
+      </section>
+    </section>
+    <aside class="card tool pad" aria-label="标定工具">
+      <div class="split">
+        <div class="title"><span class="kicker">03</span><h2>平面标定</h2></div>
+        <span class="tag" id="quality">待选点</span>
+      </div>
+      <div class="stack">
+        <div class="metrics">
+          <div class="metric"><span>有效输入 / 组</span><b class="value aqua" id="pairCount">0</b><div class="progress"><i id="pairProgress"></i></div></div>
+          <div class="metric"><span>RANSAC 内点</span><b class="value" id="inlierCount">—</b></div>
+          <div class="metric"><span>内点均差 / px</span><b class="value" id="meanError">—</b></div>
+          <div class="metric"><span>全体最大 / px</span><b class="value" id="maxError">—</b></div>
+        </div>
+        <p class="warnBox" id="qualityNote">至少 4 对非共线对应点。建议覆盖不同距离和画面两侧。</p>
+        <div class="split"><label for="threshold">RANSAC 阈值 / px</label><input id="threshold" value="5" type="number" step="any" min="0.001" required></div>
+        <button id="computeBtn" class="accent" disabled>计算 Homography</button>
+        <details id="matrixBlock" hidden><summary>查看 3 × 3 单应矩阵</summary><pre id="matrix" class="matrix"></pre></details>
+      </div>
+      <div class="stack">
+        <button id="pairBtn" disabled aria-pressed="false">开始点对选择</button>
+        <small id="pairHelp">先选 BEV 上的雷达，再点相机画面对应车辆的底边中心。</small>
+        <p id="telemetry" class="muted"></p>
+      </div>
+      <div id="pointControls" class="stack" hidden>
+        <label>雷达目标 · m<select id="radarSelect"></select></label>
+        <label>相机目标（可选）<select id="visionSelect"></select></label>
+        <div id="cameraPixel">
+          <label>u / px<input id="pixelU" type="number" min="0" step="any"></label>
+          <label>v / px<input id="pixelV" type="number" min="0" step="any"></label>
+        </div>
+        <button id="addBtn" disabled>登记点对</button>
+      </div>
+    </aside>
+  </div>
+  <section id="analysis" class="card">
+    <div class="split">
+      <div class="title"><span class="kicker">04</span><h2>轨迹与覆盖分析</h2></div>
+      <small>按帧索引，左闭右开；每次最多分析 2,000 帧。</small>
+    </div>
+    <div id="windowInputs">
+      <label class="field">起始帧<input id="startFrame" type="number" min="0" step="1" value="0" required></label>
+      <label class="field">结束帧（不含）<input id="endFrame" type="number" min="1" step="1" placeholder="至末尾"></label>
+      <label class="field">步长<input id="stepFrame" type="number" min="1" step="1" value="1" required></label>
+      <button id="analyzeBtn" class="accent" disabled>分析窗口</button>
+      <button id="exportAnalysis" disabled>导出分析 JSON</button>
+    </div>
+    <p id="analysisError" role="alert" class="bad"></p>
+    <p id="windowHint" class="muted"></p>
+    <div id="report" hidden>
+      <p id="rangeLabel" class="muted"></p>
+      <div class="metrics" id="results"></div>
+      <div id="counts" class="muted"></div>
+      <p id="scope" class="muted"></p>
+    </div>
   </section>
-  <aside>
-    <div class="eyebrow">live / diagnostics</div><h2>质量门</h2>
-    <div class="metrics"><div class="metric hot"><span>POINT PAIRS</span><b id="pairCount">0</b><div class="progress"><i id="pairProgress"></i></div></div><div class="metric"><span>INLIERS</span><b id="inlierCount">—</b></div><div class="metric"><span>MEAN ERROR / PIXEL</span><b id="meanError">—</b></div><div class="metric"><span>MAX ERROR / PIXEL</span><b id="maxError">—</b></div></div>
-    <div class="divider"></div><div class="eyebrow">pair register</div><div class="matrix" id="pairTable"><div class="empty">No pairs yet</div></div>
-  </aside>
+  <div id="foot" class="split muted">
+    <span>← / → 逐帧 · 空格播放或暂停 · Esc 取消选点</span>
+    <span>单工作区 · 数据目录属于服务端 · 标定与分析结果仅供本地核查</span>
+  </div>
 </main>
+<dialog id="mount" aria-labelledby="mountTitle">
+  <form id="loadForm" autocomplete="off">
+    <div class="split"><h2 id="mountTitle">加载服务端数据</h2><button type="button" class="small quiet" id="closeMount">取消</button></div>
+    <p class="muted">路径相对于运行 Python 的机器。使用 WSL 时填写 Linux 路径，不是 Mac 上的文件地址。</p>
+    <label class="field">数据集目录<input id="dataset" required placeholder="/path/to/scene"></label>
+    <label class="field">同步目录<input id="syncFolder" value="sync"></label>
+    <details id="nativeFiles"><summary>ES-MEOT 可选输入</summary>
+      <div class="stack">
+        <label class="field">ByteTrack NPY<input id="cameraTracks" placeholder="服务端轨迹文件路径"></label>
+        <label class="field">相机视频<input id="videoPath" placeholder="服务端视频文件路径"></label>
+        <small>仅打开可信来源的本地 NPY。ES-MEOT 平面采用 (x, z)，界面统一记为横向 x、前向 y。</small>
+      </div>
+    </details>
+    <p class="warnBox">重新加载会清空当前点对和标定结果。需要保留时请先导出。</p>
+    <p id="loadError" role="alert" class="bad" hidden></p>
+    <button type="submit" id="loadBtn" class="accent">加载当前数据集</button>
+  </form>
+</dialog>
 <script>
-const $=id=>document.getElementById(id), imageCanvas=$('imageCanvas'), bevCanvas=$('bevCanvas'), ix=imageCanvas.getContext('2d'), bx=bevCanvas.getContext('2d');
-let state={frame:{radar:[],vision:[],points:[]},points:[],calibration:{},pairMode:false,pending:null};
-const log=(s,err=false)=>{$('log').textContent=s;$('log').style.color=err?'#ff9476':'var(--muted)'};
-async function api(path, opts={}){const r=await fetch(path,{headers:{'Content-Type':'application/json'},...opts});const d=await r.json();if(!r.ok)throw Error(d.error||r.statusText);return d}
-function frameData(d){const mode=state.pairMode,pending=state.pending;state=d;state.pairMode=mode;state.pending=pending; const f=d.frame||{}; $('frameReadout').textContent=`FRAME ${f.index<0?'—':String(f.index+1).padStart(4,'0')} / ${f.total||'—'}`; $('pairCount').textContent=d.points.length; $('pairProgress').style.width=Math.min(100,d.points.length/8*100)+'%'; $('inlierCount').textContent=d.calibration.ready?d.calibration.inliers:'—'; $('meanError').textContent=d.calibration.mean_error==null?'—':d.calibration.mean_error.toFixed(2); $('maxError').textContent=d.calibration.max_error==null?'—':d.calibration.max_error.toFixed(2); $('serviceStatus').textContent=d.dataset_root?'DATASET MOUNTED':'LOCAL SERVICE READY'; drawImage(f);drawBev(f);drawPairs(d.points); }
-function drawImage(f){const W=imageCanvas.width,H=imageCanvas.height;ix.fillStyle='#071017';ix.fillRect(0,0,W,H); if(f.image?.data){const im=new Image();im.onload=()=>{ix.drawImage(im,0,0,W,H);overlayImage(f)};im.src=f.image.data}else{ix.fillStyle='#8c9aa3';ix.fillText('NO CAMERA FRAME',W/2-60,H/2)} $('imageMeta').textContent=f.image?`${f.image.width} × ${f.image.height}`:'no image';}
-function overlayImage(f){const sx=imageCanvas.width/(f.image?.width||imageCanvas.width),sy=imageCanvas.height/(f.image?.height||imageCanvas.height); f.radar.forEach((r,i)=>{if(!r.projected)return;const [u,v]=r.projected;ix.strokeStyle='#ff7048';ix.lineWidth=2;ix.beginPath();ix.arc(u*sx,v*sy,6,0,Math.PI*2);ix.stroke();ix.fillStyle='#ff7048';ix.fillText('#'+r.id,u*sx+8,v*sy-7)}); f.vision.forEach(v=>{const [x1,y1,x2,y2]=v.bbox;ix.strokeStyle='#66e3d0';ix.lineWidth=1.5;ix.strokeRect(x1*sx,y1*sy,(x2-x1)*sx,(y2-y1)*sy);}); f.points.forEach(p=>{const u=p.image_point.u*sx,v=p.image_point.v*sy;ix.fillStyle='#ffd166';ix.beginPath();ix.arc(u,v,5,0,Math.PI*2);ix.fill();});}
-function drawBev(f){const W=bevCanvas.width,H=bevCanvas.height;bx.fillStyle='#071017';bx.fillRect(0,0,W,H);bx.strokeStyle='#1e3039';bx.lineWidth=1;for(let x=0;x<=W;x+=64){bx.beginPath();bx.moveTo(x,0);bx.lineTo(x,H);bx.stroke()}for(let y=0;y<=H;y+=64){bx.beginPath();bx.moveTo(0,y);bx.lineTo(W,y);bx.stroke()} const xMin=-30,xMax=30,yMin=0,yMax=120; const cv=(x,y)=>[(x-xMin)/(xMax-xMin)*W,H-(y-yMin)/(yMax-yMin)*H]; f.radar.forEach(r=>{const [x,y]=cv(r.x,r.y);bx.fillStyle='#ff7048';bx.beginPath();bx.arc(x,y,5,0,Math.PI*2);bx.fill();bx.fillStyle='#9aaab0';bx.font='11px ui-monospace';bx.fillText('#'+r.id,x+8,y-6)}); bx.fillStyle='#6a7e87';bx.fillText('x / lateral',W-92,H-10);bx.save();bx.translate(12,40);bx.rotate(-Math.PI/2);bx.fillText('y / forward',0,0);bx.restore();}
-function drawPairs(points){$('pairTable').innerHTML=points.length?`<table><thead><tr><th>#</th><th>RADAR</th><th>PIXEL</th><th>ERR</th></tr></thead><tbody>${points.map((p,i)=>`<tr><td>${i+1}</td><td>${Number(p.radar_point.x).toFixed(1)}, ${Number(p.radar_point.y).toFixed(1)}</td><td>${Number(p.image_point.u).toFixed(0)}, ${Number(p.image_point.v).toFixed(0)}</td><td>${p.reprojection_error==null?'—':Number(p.reprojection_error).toFixed(2)}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">No pairs yet</div>';}
-function canvasPoint(e,c){const r=c.getBoundingClientRect();return{x:(e.clientX-r.left)*c.width/r.width,y:(e.clientY-r.top)*c.height/r.height}}
-bevCanvas.onclick=e=>{if(!state.pairMode)return;const p=canvasPoint(e,bevCanvas), f=state.frame; const x=-30+p.x/bevCanvas.width*60,y=(1-p.y/bevCanvas.height)*120;let best=f.radar.reduce((a,r)=>{const d=(r.x-x)**2+(r.y-y)**2;return d<a.d?{r,d}:a},{r:null,d:Infinity});if(!best.r||best.d>100){log('点击雷达点附近选择目标',true);return}state.pending=best.r;log(`已选雷达 #${best.r.id}，现在点击图像上的对应车辆`)};
-imageCanvas.onclick=async e=>{if(!state.pairMode||!state.pending)return;const p=canvasPoint(e,imageCanvas),f=state.frame;const u=p.x/(imageCanvas.width/(f.image?.width||1280)),v=p.y/(imageCanvas.height/(f.image?.height||720));try{frameData(await api('/api/points',{method:'POST',body:JSON.stringify({radar_point:{x:state.pending.x,y:state.pending.y},image_point:{u,v}})}));state.pending=null;log('点对已登记，可继续选择或计算')}catch(err){log(err.message,true)}};
-async function refresh(index){try{const f=await api('/api/frame'+(index==null?'':`?index=${index}`));state.frame=f;const s=await api('/api/session');s.frame=f;frameData(s)}catch(e){log(e.message,true)}}
-$('loadBtn').onclick=async()=>{try{const root=$('dataset').value.trim();if(!root)throw Error('请输入服务器上的数据集目录');frameData(await api('/api/load',{method:'POST',body:JSON.stringify({dataset_root:root,sync_folder:$('syncFolder').value||'sync',camera_tracks:$('cameraTracks').value.trim()||null,video:$('videoPath').value.trim()||null})}));log('数据集已加载')}catch(e){log(e.message,true)}};
-$('pairBtn').onclick=()=>{state.pairMode=!state.pairMode;state.pending=null;$('pairBtn').textContent=state.pairMode?'退出点对选择':'开始点对选择';log(state.pairMode?'先点击 BEV 雷达点，再点击相机像素':'点对选择已暂停')};
-$('clearBtn').onclick=async()=>{try{frameData(await api('/api/points/clear',{method:'POST',body:'{}'}));log('点对已清除')}catch(e){log(e.message,true)}};
-$('computeBtn').onclick=async()=>{try{frameData(await api('/api/calibrate',{method:'POST',body:JSON.stringify({ransac_threshold:Number($('threshold').value)})}));log('Homography 已计算，检查留出误差后再导出')}catch(e){log(e.message,true)}};
-$('exportBtn').onclick=async()=>{try{const d=await api('/api/export');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='radarcamcalib_calibration.json';a.click();log('标定 JSON 已导出')}catch(e){log(e.message,true)}};
-$('importBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{frameData(await api('/api/points/replace',{method:'POST',body:await f.text()}));log('点对 JSON 已导入')}catch(err){log(err.message,true)}};
-$('analyzeBtn').onclick=async()=>{try{const d=await api('/api/analyze',{method:'POST',body:JSON.stringify({start:Number($('startFrame').value||0),end:$('endFrame').value?Number($('endFrame').value):null,step:Number($('stepFrame').value||1)})});const m=d.metrics;log(`分析完成：${m.radar} radar / ${m.vision} vision / ${m.matched} matched，均值 ${m.mean_bev_error==null?'—':m.mean_bev_error.toFixed(2)} m`)}catch(e){log(e.message,true)}};
-document.addEventListener('keydown',e=>{if(e.key==='ArrowRight'&&state.frame.index+1<state.frame.total)refresh(state.frame.index+1);if(e.key==='ArrowLeft'&&state.frame.index>0)refresh(state.frame.index-1)});
-api('/api/session').then(frameData).catch(e=>log(e.message,true));
+'use strict';
+const $ = id => document.getElementById(id);
+const put = (id, value) => { $(id).textContent = value; };
+const finite = Number.isFinite;
+const number = (n, places=2) => finite(n) ? n.toFixed(places) : '—';
+const residual = n => finite(n) && n>0 && n<0.01 ? '<0.01' : number(n);
+const percent = n => finite(n) ? number(100*n, 1)+'%' : '—';
+const input = id => $(id).valueAsNumber;
+const color = {mint:'#5ae0c8', gold:'#f9bf73', blue:'#8fbfff', red:'#ff987e', muted:'#9cacb9'};
+let session = {frames:0, points:[], calibration:{}, frame:{index:-1, radar:[], vision:[]}};
+let online = false, busy = false, playing = false, timer;
+let camera = null, analysis = null, previousPoints = null;
+let picking = false, pending = null, selected = -1, sorted = false;
+let imageView, mapView, limits;
+const fitted = () => session.calibration.ready;
+const dirty = () => fitted() && input('threshold') !== session.calibration.ransac_threshold;
+const usable = () => fitted() && !dirty();
+const point = (x,y,u,v) => ({radar_point:{x,y}, image_point:{u,v}});
+const xy = p => [p.radar_point.x,p.radar_point.y];
+const uv = p => [p.image_point.u,p.image_point.v];
+// The public example in data/supplemental/calibration_points_example.json, not sensor evidence.
+const example = [
+  [-5,30,280,520],[5,30,1000,520],[-3,60,380,400],[3,60,900,400],
+  [0,45,640,450],[-7,80,320,340],[7,80,960,340],[0,100,640,300],
+].map(p=>point(...p));
+
+function log(msg, error=false){
+  put('log',msg);
+  $('message').classList.toggle('alert',error);
+}
+function connection(ok){
+  online = ok;
+  $('retryBtn').hidden = ok;
+  $('serviceStatus').className = 'status '+(ok?'ok':'bad');
+  put('serviceStatus',ok?'服务在线':'连接中断');
+}
+async function api(url, payload){
+  let response, body;
+  try {
+    const options = payload === undefined ? {} : {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
+    };
+    response = await fetch('/api/'+url, options);
+    body = await response.json();
+  } catch {
+    connection(false);
+    throw Error('未收到有效响应，请检查 Python 服务或 SSH 隧道，然后重新连接。');
+  }
+  if(!response.ok) throw Error(body.error || '请求失败：'+response.status);
+  return body;
+}
+// The server has one mutable workspace. Do not race navigation against edits or a JPEG decode.
+async function task(action, message=''){
+  if(busy) return;
+  busy = true;
+  controls();
+  if(message) log(message);
+  try{
+    await action();
+  }catch(err){
+    pause();
+    log(err.message,true);
+    if($('mount').open){
+      put('loadError',err.message);
+      $('loadError').hidden = false;
+    }
+  }finally{
+    busy = false;
+    controls();
+  }
+}
+function download(name, data){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}));
+  a.download = name;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function renderSource(){
+  const {source, frames, dataset_kind:kind, dataset_root:path, point_source:origin} = session;
+  const labels = {example:'示例点 · 非实测', manual:'手选点', imported:'导入点', mixed:'混合来源'};
+  const mock = kind==='mock', demo = origin==='example';
+  put('pairTag',labels[origin] || '会话');
+  $('pairTag').classList.toggle('example',demo || mock);
+  put('sourceTag',({'es-meot':'ES-MEOT',sync:'同步记录',mock:'模拟数据'})[kind] ||
+      (frames ? '本地记录' : demo ? '示例 · 非实测' : session.points.length ? '仅点对' : '未加载'));
+  $('sourceTag').classList.toggle('example',mock || demo);
+  put('sourceName',path?.split(/[\\/]/).pop() || (session.points.length ? '图像坐标平面' : '等待数据集'));
+  $('sourceName').title = path || '';
+  const counts = source?.stream_frames;
+  put('sourceDetails',frames ? frames+' 帧'+(counts ?
+    ' · 雷达 '+counts.radar+' / 图像 '+counts.image+' / 视觉 '+counts.vision+' · '+source.axis : '') : '');
+  const warnings = [...(source?.warnings || [])];
+  if(demo) warnings.push('示例点仅用于体验操作，不可作为实测标定。');
+  else if(!mock && (origin==='imported' || origin==='mixed')) warnings.push('含外部点对，请核对传感器、坐标轴和图像分辨率。');
+  $('sourceNote').hidden = !warnings.length;
+  put('sourceNote',warnings.join(' '));
+  $('exampleBtn').hidden = !!frames;
+}
+
+function controls(){
+  const locked = !online || busy, blocked = locked || playing;
+  const {frames:n, frame:f, points} = session;
+  for(const id of ['importBtn','openBtn','chooseBtn','exampleBtn','loadBtn','threshold']) $(id).disabled = blocked;
+  $('closeMount').disabled = $('retryBtn').disabled = busy;
+  $('previous').disabled = blocked || f.index<=0;
+  $('next').disabled = blocked || f.index>=n-1;
+  $('play').disabled = !playing && (locked || n<2);
+  put('play',playing?'暂停':'播放');
+  $('frameSlider').disabled = $('frameNumber').disabled = blocked || n<2;
+  $('pairBtn').disabled = blocked || (!picking && (!camera || !f.radar.length));
+  $('pairBtn').setAttribute('aria-pressed',picking);
+  put('pairBtn',picking?'退出点对选择':'开始点对选择');
+  $('panes').classList.toggle('picking',picking);
+  $('pointControls').hidden = $('cancelPick').hidden = !picking;
+  $('cancelPick').disabled = $('radarSelect').disabled = blocked;
+  for(const id of ['visionSelect','pixelU','pixelV']) $(id).disabled = blocked || !pending;
+  $('addBtn').disabled = blocked || !pending || !inside(input('pixelU'),input('pixelV'));
+  $('computeBtn').disabled = blocked || points.length<4 || !$('threshold').validity.valid;
+  $('exportBtn').disabled = blocked || !usable();
+  $('clearBtn').disabled = blocked || !points.length;
+  $('undoBtn').disabled = blocked || !previousPoints;
+  $('sortBtn').disabled = blocked || !usable();
+  document.querySelectorAll('#pairTable button').forEach(b=>b.disabled = blocked);
+  $('stretch').disabled = !n && !points.length;
+  $('showRadar').disabled = !usable();
+  $('showTraces').disabled = !analysis;
+  for(const id of ['startFrame','endFrame','stepFrame']) $(id).disabled = blocked || !n;
+  const validWindow=windowSpec();
+  $('analyzeBtn').disabled = blocked || !validWindow;
+  $('exportAnalysis').disabled = busy || !analysis;
+}
+function renderQuality(){
+  const {calibration:c, points} = session, n=points.length, ready=usable();
+  put('pairCount',n);
+  $('pairProgress').style.width = Math.min(n*25,100)+'%';
+  put('quality',ready?'已拟合':dirty()?'阈值已改':n<4?'还需 '+(4-n)+' 对':'待计算');
+  put('inlierCount',ready ? c.inliers+' / '+n : '—');
+  put('meanError',residual(ready ? c.mean_error : null));
+  put('maxError',residual(ready ? c.max_error : null));
+  let note = '至少 4 对非共线对应点。建议覆盖不同距离和画面两侧。';
+  if(n>=4) note = '检查点对的空间分布，确认无重复或共线后再计算。';
+  if(dirty()) note = '阈值与上次计算不同，请重新计算后再分析或导出。';
+  if(ready){
+    note = '仅拟合残差，不代表独立验证精度。';
+    if(finite(c.p95_error)) note = '全体 P95 '+residual(c.p95_error)+' px · '+note;
+    if(c.inliers===4) note += ' 仅 4 个内点，建议补充对应点。';
+    if(c.inliers<n) note += ' 请复核 '+(n-c.inliers)+' 个外点。';
+  }
+  $('qualityNote').classList.toggle('gold',dirty() || (ready && (c.inliers<n || c.inliers===4)));
+  put('qualityNote',note);
+  $('matrixBlock').hidden = !ready;
+  put('matrix',ready ? c.H.map(row=>row.map(v=>v.toPrecision(5)).join('  ')).join('\n') : '');
+}
+function button(label, name, style, action){
+  const b = document.createElement('button');
+  b.textContent=label; b.className=style; b.setAttribute('aria-label',name); b.onclick=action;
+  return b;
+}
+function renderTable(){
+  const points = session.points, ready = usable(), host = $('pairTable');
+  host.replaceChildren();
+  sorted = sorted && ready;
+  $('sortBtn').setAttribute('aria-pressed',sorted);
+  if(!points.length){
+    const empty=document.createElement('div');
+    empty.className='placeholder';
+    empty.textContent='暂无点对。可手选对应目标，或导入含 matched_points 的 JSON。';
+    host.append(empty);
+    return;
+  }
+  const table=document.createElement('table');
+  table.className='data';
+  const head=table.createTHead().insertRow();
+  for(const title of ['定位','雷达 x, y / m','图像 u, v / px','残差 / px','RANSAC','操作']){
+    const th=document.createElement('th');
+    th.textContent=title; th.scope='col'; head.append(th);
+  }
+  const body=table.createTBody();
+  const indices=points.map((_,i)=>i);
+  if(sorted) indices.sort((a,b)=>points[b].reprojection_error-points[a].reprojection_error);
+  for(const i of indices){
+    const p=points[i], label='#'+(i+1);
+    const row=body.insertRow();
+    row.classList.toggle('chosen',i===selected);
+    const focus=button(label,'定位点对 '+label,'small rowId',()=>{
+      selected = selected===i ? -1 : i;
+      $('showPairs').checked = true;
+      renderTable();
+      if(selected>=0){
+        log('点对 '+label+' · 图像 '+uv(p).map(x=>number(x,1)).join(', ')+' px'+
+            (ready ? ' · 拟合残差 '+number(p.reprojection_error,4)+' px，白色圆环为观测，连线指向预测。' : ''));
+      }else log('已取消定位。');
+      $('pairTable').querySelector('[data-index="'+i+'"]').focus({preventScroll:true});
+      draw();
+    });
+    focus.dataset.index=i;
+    focus.setAttribute('aria-pressed',i===selected);
+    row.insertCell().append(focus);
+    row.insertCell().textContent=xy(p).map(x=>number(x)).join(', ');
+    row.insertCell().textContent=uv(p).map(x=>number(x,1)).join(', ');
+    const error=row.insertCell(), flag=row.insertCell();
+    error.textContent=flag.textContent='—';
+    if(ready){
+      error.textContent=residual(p.reprojection_error);
+      error.title=number(p.reprojection_error,4)+' px';
+      flag.textContent=p.inlier?'内点':'外点';
+      flag.className=p.inlier?'aqua':'bad';
+      const bar=document.createElement('span'), fill=document.createElement('i');
+      bar.className='res '+flag.className;
+      fill.style.width=100*p.reprojection_error/Math.max(.001,session.calibration.max_error)+'%';
+      bar.append(fill); error.append(bar);
+    }
+    row.insertCell().append(button('删除','删除点对 '+label,'small quiet danger',()=>{
+      replace(points.filter((_,j)=>i!==j),session.point_source,'已删除点对 '+label+'，可撤销。');
+    }));
+  }
+  host.append(table);
+}
+
+// Fit both canvases in CSS pixels and only scale the backing store for HiDPI.
+function surface(id){
+  const canvas=$(id), ratio=Math.min(3,window.devicePixelRatio || 1);
+  const {width:w,height:h}=canvas.getBoundingClientRect();
+  const ctx=canvas.getContext('2d');
+  canvas.width=Math.round(w*ratio); canvas.height=Math.round(h*ratio);
+  ctx.scale(ratio,ratio); ctx.font='11px monospace';
+  ctx.labels=[];
+  return {ctx,w,h};
+}
+function circle(ctx,x,y,r,fill,stroke='#08141b'){
+  ctx.beginPath(); ctx.arc(x,y,r,0,2*Math.PI);
+  ctx.fillStyle=fill; ctx.fill(); ctx.strokeStyle=stroke; ctx.lineWidth=1.5; ctx.stroke();
+}
+function label(ctx,x,y,text,ink){
+  ctx.fillStyle='#071018da'; ctx.fillRect(x-3,y-11,ctx.measureText(text).width+6,15);
+  ctx.fillStyle=ink; ctx.fillText(text,x,y);
+}
+function pairs(ctx,map,coords){
+  if(!$('showPairs').checked) return;
+  function mark(p,i){
+    const [x,y]=map(...coords(p));
+    const ink=usable() && p.inlier===false ? color.red : color.mint;
+    ctx.save();ctx.translate(x,y);ctx.rotate(Math.PI/4);
+    ctx.lineWidth=2;ctx.strokeStyle=ink;ctx.fillStyle='#071018d8';
+    ctx.fillRect(-4,-4,8,8);ctx.strokeRect(-4,-4,8,8);ctx.restore();
+    if(i===selected) circle(ctx,x,y,11,'transparent','#fff');
+    if(i===selected || (selected===-1 && session.points.length<=10)) label(ctx,x+8,y-5,String(i+1),ink);
+  }
+  session.points.forEach((p,i)=>{ if(i!==selected) mark(p,i); });
+  if(session.points[selected]) mark(session.points[selected],selected);
+}
+function drawCamera(){
+  const {ctx,w,h}=surface('imageCanvas');
+  const {frame,points,frames}=session;
+  imageView=null;
+  if(!camera && (frames || !points.length)) return;
+  let width=camera?.naturalWidth || 1280, height=camera?.naturalHeight || 720;
+  if(!camera) for(const p of points){
+    width=Math.max(width,p.image_point.u+60);height=Math.max(height,p.image_point.v+60);
+  }
+  const scale=Math.min(w/width,h/height), left=(w-width*scale)/2, top=(h-height*scale)/2;
+  const pos=(u,v)=>[left+u*scale,top+v*scale];
+  imageView={scale,left,top};
+  ctx.beginPath();ctx.rect(left,top,width*scale,height*scale);ctx.clip();
+  if(camera) ctx.drawImage(camera,left,top,width*scale,height*scale);
+  else{
+    ctx.fillStyle='#111e28';ctx.fillRect(left,top,width*scale,height*scale);
+    ctx.fillStyle='#203441';
+    for(let x=left;x<w-left;x+=34)ctx.fillRect(x,top,1,h-top*2);
+    for(let y=top;y<h-top;y+=34)ctx.fillRect(left,y,w-left*2,1);
+    label(ctx,left+12,top+22,'u / v  ·  px',color.muted);
+  }
+  if($('showVision').checked) for(const v of frame.vision){
+    const [a,b,c,d]=v.bbox;
+    if(!v.bbox.every(finite))continue;
+    const [x,y]=pos(a,b);
+    ctx.strokeStyle=color.blue;ctx.lineWidth=1.5;
+    ctx.strokeRect(x,y,(c-a)*scale,(d-b)*scale);
+    if(frame.vision.length<=60)label(ctx,x,y-3,'V'+(v.track_id ?? v.id),color.blue);
+  }
+  if(usable() && $('showRadar').checked) for(const target of frame.radar){
+    if(!target.projected?.every(finite))continue;
+    const [x,y]=pos(...target.projected);
+    circle(ctx,x,y,4,color.gold);if(frame.radar.length<=60)label(ctx,x+5,y+11,'R'+target.id,color.gold);
+  }
+  pairs(ctx,pos,uv);
+  const selectedPoint=points[selected];
+  if(usable() && selectedPoint && $('showPairs').checked){
+    const [x,y]=xy(selectedPoint);
+    const [a,b,z]=session.calibration.H.map(row=>row[0]*x+row[1]*y+row[2]);
+    if(finite(a/z) && finite(b/z)){
+      const goal=pos(a/z,b/z);
+      ctx.strokeStyle='#fff';ctx.lineWidth=1.5;
+      ctx.beginPath();ctx.moveTo(...pos(...uv(selectedPoint)));ctx.lineTo(...goal);ctx.stroke();
+      circle(ctx,...goal,3.5,'#fff');
+    }
+  }
+  if(pending && inside(input('pixelU'),input('pixelV'))){
+    circle(ctx,...pos(input('pixelU'),input('pixelV')),8,'transparent','#fff');
+  }
+}
+function extend(x,y){
+  if(!finite(x)||!finite(y))return;
+  limits.left=Math.min(limits.left,x); limits.right=Math.max(limits.right,x);
+  limits.min=Math.min(limits.min,y); limits.max=Math.max(limits.max,y);
+}
+function fit(reset=false){
+  if(!limits || reset) limits={left:-5,right:5,min:0,max:10};
+  session.frame.radar.forEach(r=>extend(r.x,r.y));
+  session.points.forEach(p=>extend(...xy(p)));
+  if($('showTraces').checked && analysis){
+    for(const track of Object.values(analysis.radar_tracks))for(const [,x,y] of track)extend(x,y);
+  }
+}
+function traces(ctx,pos){
+  if(!analysis || !$('showTraces').checked)return;
+  function polygon(points,ink){
+    if(!points?.length || !points.every(p=>p.every(finite)))return;
+    ctx.beginPath();points.forEach(p=>ctx.lineTo(...pos(...p)));ctx.closePath();
+    ctx.fillStyle=ink+'28';ctx.fill();ctx.strokeStyle=ink+'ac';ctx.lineWidth=1;ctx.stroke();
+  }
+  for(const region of analysis.coverage?.range_polygons || [])polygon(region.polygon,color.gold);
+  const areas=analysis.effective_area;
+  for(const shape of areas?.radar_effective_detection_polygon || [])polygon(shape,color.mint);
+  for(const shape of areas?.radar_blind_zone_polygon || [])polygon(shape,color.red);
+  for(const [tracks,ink] of [[analysis.radar_tracks,color.gold],[analysis.camera_tracks,color.blue]]){
+    ctx.strokeStyle=ink+'bd';ctx.fillStyle=ink;ctx.lineWidth=1.5;
+    for(const track of Object.values(tracks)){
+      let last=-Infinity;
+      ctx.beginPath();
+      for(const [i,x,y] of track){
+        if(!finite(x) || !finite(y))continue;
+        const p=pos(x,y);
+        if(i-last===analysis.window.step)ctx.lineTo(...p);
+        else {ctx.moveTo(...p);ctx.fillRect(...p,1.5,1.5);}
+        last=i;
+      }
+      ctx.stroke();
+    }
+  }
+}
+function drawBev(){
+  const {ctx,w,h}=surface('bevCanvas');
+  if(!limits || w<50 || h<60)return;
+  const {left,right,min,max}=limits;
+  const s=Math.min((w-62)/(right-left),(h-56)/(max-min));
+  if(!finite(s) || s<=0)return;
+  const expand=$('stretch').getAttribute('aria-pressed')==='true';
+  const sx=expand?Math.max(s,(w-70)/(right-left)):s;
+  const pos=(x,y)=>[w/2+(x-(left+right)/2)*sx,h/2+((max+min)/2-y)*s];
+  mapView=pos;
+  const [ox,oy]=pos(0,0);
+  function tickSize(scale){
+    const base=10**Math.floor(Math.log10(42/scale));
+    return [1,2,5,10].map(k=>k*base).find(k=>k*scale>=42);
+  }
+  const tick=tickSize(s), xtick=tickSize(sx);
+  if(!finite(tick) || !finite(xtick))return;
+  const aspect=sx===s?'等比例':'横向 ×'+number(sx/s,1);
+  put('bevMeta',session.frame.total?'雷达 '+session.frame.radar.length+' · '+aspect : expand?aspect:'x 横向 · y 前向');
+  ctx.fillStyle='#0b151d';ctx.fillRect(0,0,w,h);
+  for(let k=Math.ceil(-ox/sx/xtick);k<=(w-ox)/sx/xtick;k++){
+    const x=ox+k*sx*xtick;
+    ctx.fillStyle=k?'#1e303d':'#42606f';ctx.fillRect(x,0,1,h-22);
+    ctx.fillStyle=color.muted;if(x>10 && x<w-51)ctx.fillText(String(k*xtick),x-5,h-8);
+  }
+  for(let k=Math.ceil((oy-h+22)/s/tick);k<=oy/s/tick;k++){
+    const y=oy-k*s*tick;
+    ctx.fillStyle=k?'#1e303d':'#42606f';ctx.fillRect(0,y,w,1);
+    ctx.fillStyle=color.muted;if(y>28)ctx.fillText(String(k*tick),8,y-4);
+  }
+  label(ctx,w-37,h-8,'x / m',color.muted);
+  label(ctx,8,15,'y / m',color.muted);
+  traces(ctx,pos);
+  for(const r of session.frame.radar){
+    if(!finite(r.x) || !finite(r.y))continue;
+    const [x,y]=pos(r.x,r.y);
+    circle(ctx,x,y,4.5,color.gold);
+    if(session.frame.radar.length<15 && pending!==r)label(ctx,x+8,y+6,'R'+r.id,color.gold);
+  }
+  pairs(ctx,pos,xy);
+  if(pending){
+    const [x,y]=pos(pending.x,pending.y);
+    circle(ctx,x,y,11,'transparent','#fff');
+    label(ctx,x+13,y-4,'R'+pending.id,'#fff');
+  }
+}
+function draw(){drawCamera();drawBev();}
+const resize = new ResizeObserver(draw);
+resize.observe($('bevCanvas'));resize.observe($('imageCanvas'));
+$('stretch').onclick=()=>{
+  const expand=$('stretch').getAttribute('aria-pressed')==='false';
+  $('stretch').setAttribute('aria-pressed',expand);
+  put('stretch',expand?'等比例':'展开 x');
+  drawBev();
+};
+$('fitBev').onclick=()=>{fit(true);drawBev();};
+for(const id of ['showRadar','showVision','showPairs']) $(id).onchange=draw;
+$('showTraces').onchange=()=>{fit(true);drawBev();};
+
+function inside(u,v){
+  return camera && u>=0 && u<camera.naturalWidth && v>=0 && v<camera.naturalHeight;
+}
+function clearTarget(){
+  pending=null;
+  for(const id of ['radarSelect','visionSelect','pixelU','pixelV']) $(id).value='';
+}
+function setPicking(on){
+  clearTarget(); picking=on;
+  controls(); draw();
+  log(on?'① 在右侧 BEV 选雷达目标，或用列表选择。':'已退出点对选择。');
+}
+function selectRadar(i){
+  clearTarget();
+  pending=session.frame.radar[i];
+  if(pending){
+    $('radarSelect').value=i;
+    log('② 已选雷达 R'+pending.id+'。点击画面中的接地点直接登记，或选择视觉框后确认。');
+  }else log('请选择一个雷达目标。');
+  controls();draw();
+}
+function mouse(e){
+  const r=e.currentTarget.getBoundingClientRect();
+  return [e.clientX-r.left,e.clientY-r.top];
+}
+function pixel(e){
+  const [x,y]=mouse(e), {left,top,scale}=imageView;
+  return [(x-left)/scale,(y-top)/scale];
+}
+$('imageCanvas').onpointermove=e=>{
+  if(!camera || !imageView)return;
+  const p=pixel(e);
+  const valid=inside(...p);
+  put('pixelText',valid?p.map(Math.floor).join(', ')+' px':'');
+  if(!pending || busy)return;
+  drawCamera();
+  if(!valid)return;
+  // Inspect the original decoded pixels, never the scaled display canvas.
+  const canvas=$('imageCanvas'), ctx=canvas.getContext('2d'), size=96;
+  const x=mouse(e)[0]>canvas.clientWidth/2?12:canvas.clientWidth-size-12, y=12;
+  ctx.save();
+  ctx.fillStyle='#06141b';ctx.fillRect(x-2,y-2,size+4,size+4);
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(camera,p[0]-16,p[1]-16,32,32,x,y,size,size);
+  ctx.lineWidth=1;ctx.strokeStyle=color.mint;ctx.strokeRect(x,y,size,size);
+  ctx.fillStyle=color.mint;ctx.fillRect(x+48,y,1,size);ctx.fillRect(x,y+48,size,1);
+  ctx.restore();
+};
+$('imageCanvas').onpointerleave=()=>{put('pixelText','');if(pending)drawCamera();};
+$('imageCanvas').onclick=e=>{
+  if(!picking || busy || !camera || !imageView)return;
+  if(!pending)return log('请先选择雷达目标。',true);
+  const p=pixel(e);
+  if(!inside(...p))return log('点在画面之外，请重新选择图像内的像素。',true);
+  addPair(...p);
+};
+$('bevCanvas').onclick=e=>{
+  if(!picking || busy || !mapView)return;
+  const [x,y]=mouse(e);
+  let nearest=-1, distance=16;
+  session.frame.radar.forEach((r,i)=>{
+    const [rx,ry]=mapView(r.x,r.y), d=Math.hypot(x-rx,y-ry);
+    if(d<distance){nearest=i;distance=d;}
+  });
+  if(nearest>=0)selectRadar(nearest);
+  else {selectRadar(-1);log('附近没有雷达目标。点位较密时，可在下拉列表选择。',true);}
+};
+$('pairBtn').onclick=()=>setPicking(!picking);
+$('cancelPick').onclick=()=>setPicking(false);
+$('radarSelect').onchange=e=>selectRadar(e.target.value);
+$('visionSelect').onchange=e=>{
+  const v=session.frame.vision[e.target.value];
+  $('pixelU').value=v?(v.bbox[0]+v.bbox[2])/2:'';
+  $('pixelV').value=v?v.bbox[3]:'';
+  if(v && !inside(input('pixelU'),input('pixelV')))log('框底边中心超出图像范围，请手动选择画面内的接地点。',true);
+  controls();drawCamera();
+};
+$('pixelU').oninput=$('pixelV').oninput=()=>{
+  $('visionSelect').value='';
+  controls();drawCamera();
+};
+$('addBtn').onclick=()=>addPair(input('pixelU'),input('pixelV'));
+function addPair(u,v){
+  if(!pending || !inside(u,v))return;
+  const {x,y}=pending;
+  if(session.points.some(p=>xy(p).every((z,k)=>z===[x,y][k])))return log('该雷达坐标已登记。请核对原点对，或另选目标。',true);
+  edit('points',point(x,y,u,v),'已登记点对 #'+(session.points.length+1)+'。可继续选雷达目标或切换帧。');
+}
+
+async function presentFrame(f){
+  let decoded = null;
+  if(f.image?.data){
+    const image = new Image();
+    image.src=f.image.data;
+    try{await image.decode();decoded=image;}catch{/* Do not keep a previous frame on decode failure. */}
+  }
+  camera=decoded;
+  session.frame=f;
+  clearTarget();
+  if(!camera || !f.radar.length)picking=false;
+  const blank=!camera && (!!f.total || !session.points.length);
+  $('cameraBlank').hidden=!blank;
+  $('chooseBtn').hidden=!!f.total;
+  if(blank && f.total){
+    put('blankTitle',f.image?'图像解码失败':'本帧没有图像');
+    put('blankHint','可切换帧，或检查同步目录和相机视频。没有画面时不能手选点对。');
+  }
+  const count=(key)=>f.available?.[key]===false?'缺测':String(f[key].length);
+  put('imageMeta',camera?camera.naturalWidth+' × '+camera.naturalHeight+' · 视觉 '+count('vision') :
+      f.total?'图像缺失':session.points.length?'点位示意 · 非相机画面':'等待画面');
+  put('bevMeta',f.total?'雷达 '+count('radar')+' · m':'x 横向 · y 前向');
+  put('pixelText','');
+  const ref=f.reference_time;
+  const refLabel=ref?.source==='radar'?'雷达参考时间':'清单参考时间';
+  put('telemetry',f.total?'帧索引 '+f.index+(ref?.value!=null?' · '+refLabel+' '+ref.value:''):'');
+  put('pairHelp',!f.total?'先选 BEV 上的雷达，再点相机画面对应车辆的底边中心。':
+    !camera?'缺少相机画面，请先检查视频或切换帧。':f.available?.radar===false?'本帧缺少雷达观测，请检查雷达文件或切换帧。':
+    !f.radar.length?'本帧没有可选雷达目标，请切换帧。':
+    '点击雷达后再点图像接地点，或从列表指定对应关系。切帧将取消未完成的选点。');
+  for(const id of ['frameSlider','frameNumber']){
+    $(id).max=Math.max(0,f.total-1); $(id).value=Math.max(0,f.index);
+  }
+  put('frameReadout',f.total?'索引 '+f.index+' / '+(f.total-1):'未载入');
+  $('radarSelect').replaceChildren(new Option('选择雷达目标',''),
+    ...f.radar.map((r,i)=>new Option('R'+r.id+' · '+number(r.x)+', '+number(r.y),i)));
+  $('visionSelect').replaceChildren(new Option('选择视觉框底边中心',''),
+    ...f.vision.map((v,i)=>new Option('V'+(v.track_id??v.id)+' · '+(v.class||'目标')+' #'+(i+1),i)));
+  fit();draw();
+}
+async function snapshot(data, reset=false){
+  if(reset){
+    previousPoints=null;picking=false;
+    $('stretch').setAttribute('aria-pressed','false');put('stretch','展开 x');
+    $('startFrame').value=0;$('stepFrame').value=1;
+    $('endFrame').value=data.frames?Math.min(2000,data.frames):'';
+    $('threshold').value=data.calibration.ransac_threshold || 5;
+  }
+  data.calibration.ransac_threshold ??= input('threshold');
+  limits=null;selected=-1;analysis=null;
+  $('showTraces').checked=false;
+  $('report').hidden=true;put('analysisError','');
+  session=data;
+  renderSource();renderQuality();renderTable();windowSpec();
+  await presentFrame(data.frame);
+}
+
+function pause(){
+  playing=false;
+  clearTimeout(timer);
+  controls();
+}
+function navigate(index){
+  if(busy || !online || !session.frames || !Number.isInteger(index))return;
+  index=Math.max(0,Math.min(session.frames-1,index));
+  if(!playing && index===session.frame.index){$('frameNumber').value=index;put('frameReadout','索引 '+index+' / '+(session.frames-1));return;}
+  return task(async ()=>{
+    await presentFrame(await api('frame?index='+index));
+    if(!camera)log('当前帧没有可读图像，已关闭图像选点。',true);
+    else log(picking?'已切帧，请重新选择当前帧雷达目标。':'正在查看帧索引 '+session.frame.index+'。');
+    if(playing){
+      if(session.frame.index>=session.frames-1)pause();
+      else timer=setTimeout(()=>navigate(session.frame.index+1),200);
+    }
+  });
+}
+$('previous').onclick=()=>navigate(session.frame.index-1);
+$('next').onclick=()=>navigate(session.frame.index+1);
+$('frameSlider').oninput=e=>put('frameReadout','跳至 '+e.target.value);
+$('frameSlider').onchange=e=>navigate(e.target.valueAsNumber);
+$('frameNumber').onchange=e=>{
+  const n=e.target.valueAsNumber;
+  if(Number.isInteger(n))navigate(n);
+  else e.target.value=session.frame.index;
+};
+$('frameNumber').onkeydown=e=>{if(e.key==='Enter')e.target.blur();};
+$('play').onclick=()=>{
+  if(playing)return pause();
+  playing=true;picking=false;clearTarget();
+  navigate((session.frame.index+1)%session.frames);
+};
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey || e.altKey || e.metaKey || $('mount').open)return;
+  if(e.key==='Escape' && !busy && picking)return setPicking(false);
+  if(e.target.closest('input,select,textarea,summary,[contenteditable]'))return;
+  if(e.key==='ArrowLeft' || e.key==='ArrowRight'){
+    e.preventDefault();
+    $(e.key==='ArrowLeft'?'previous':'next').click();
+  }else if(e.code==='Space' && !e.target.closest('button') && !e.repeat){
+    e.preventDefault();$('play').click();
+  }
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden && playing)pause();});
+
+function connect(){
+  task(async ()=>{
+    const data = await api('session');
+    connection(true);
+    await snapshot(data,true);
+    log(data.frames?'已恢复服务端会话。切换帧前请完成当前点对。':'请选择服务端数据集，或先试用示例点。');
+  },'连接服务中…');
+}
+$('retryBtn').onclick=connect;
+$('openBtn').onclick=$('chooseBtn').onclick=()=>{
+  $('loadError').hidden=true;
+  $('mount').showModal();$('dataset').focus();
+};
+$('closeMount').onclick=()=>$('mount').close();
+$('mount').oncancel=e=>{if(busy)e.preventDefault();};
+$('loadForm').onsubmit=e=>{
+  e.preventDefault();
+  const path=$('dataset').value.trim();
+  if(!path){$('dataset').focus();return;}
+  if(session.points.length && !confirm('重新加载会清空点对和标定结果。确认继续？'))return;
+  $('loadError').hidden=true;
+  task(async ()=>{
+    put('loadBtn','正在读取…');
+    try{
+      const data=await api('load',{
+        dataset_root:path, sync_folder:$('syncFolder').value.trim() || 'sync',
+        camera_tracks:$('cameraTracks').value.trim() || null, video:$('videoPath').value.trim() || null
+      });
+      await snapshot(data,true);
+      $('mount').close();
+      log('已加载 '+data.frames+' 帧。可导入点对，或选择雷达和对应的图像位置。');
+    }finally{put('loadBtn','加载当前数据集');}
+  });
+};
+function edit(endpoint,payload,message,undo=false){
+  task(async ()=>{
+    const before = {matched_points:session.points.map(p=>point(...xy(p),...uv(p))), point_source:session.point_source};
+    const data=await api(endpoint,payload);
+    previousPoints=undo?null:before;
+    await snapshot(data);
+    log(message);
+  },'正在更新点对…');
+}
+function replace(points,source,msg){
+  edit('points/replace',{matched_points:points.map(p=>point(...xy(p),...uv(p))),point_source:source},msg);
+}
+$('undoBtn').onclick=()=>edit('points/replace',previousPoints,'已恢复上一组点对，请重新计算标定。',true);
+$('clearBtn').onclick=()=>{
+  if(confirm('清空点对和当前拟合结果？'))replace([],null,'点对已清空，可撤销。');
+};
+$('sortBtn').onclick=()=>{sorted=!sorted;renderTable();};
+$('exampleBtn').onclick=()=>{
+  if(session.points.length && !confirm('用示例替换当前点对？'))return;
+  replace(example,'example','已载入 8 对示例点。点击“计算 Homography”，再按残差排序检查外点。');
+};
+$('importBtn').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  task(async ()=>{
+    if(file.size>2000000)throw Error('文件超过 2 MB，请仅保留点对数据。');
+    let parsed;
+    try{parsed=JSON.parse(await file.text());}catch{throw Error('无法解析 JSON。请选择包含 matched_points 的文件。');}
+    const list=Array.isArray(parsed)?parsed:parsed?.matched_points;
+    if(!Array.isArray(list) || !list.length)throw Error('没有可导入的点对，请检查 matched_points 数组。');
+    const points=list.map((p,i)=>{
+      const radar=p?.radar_point || p?.radar, image=p?.image_point || p?.image;
+      const values=radar && image ? [radar.x,radar.y,image.u,image.v] : [p?.radar_x,p?.radar_y,p?.image_u,p?.image_v];
+      if(!values.every(finite))throw Error('第 '+(i+1)+' 组点对缺少有效数字，原记录未改变。');
+      return point(...values);
+    });
+    if(session.points.length && !confirm('导入 '+points.length+' 对点并替换当前点对？原拟合结果不会沿用。'))return;
+    const sample=parsed.point_source==='example' || JSON.stringify(points)===JSON.stringify(example);
+    const before={matched_points:session.points.map(p=>point(...xy(p),...uv(p))), point_source:session.point_source};
+    const data=await api('points/replace',{matched_points:points,point_source:sample?'example':'imported'});
+    previousPoints=before;picking=false;
+    await snapshot(data);
+    log('已导入 '+points.length+' 组点对。只读取坐标，不沿用原标定结果。');
+  });
+};
+$('threshold').oninput=()=>{
+  if(dirty())clearAnalysis();
+  renderQuality();renderTable();draw();controls();
+};
+$('computeBtn').onclick=()=>task(async ()=>{
+  const data=await api('calibrate',{ransac_threshold:input('threshold')});
+  picking=false;
+  await snapshot(data);
+  log('拟合完成。选择点对编号可在双视图中定位，红色菱形为外点。');
+},'正在计算单应矩阵…');
+$('exportBtn').onclick=()=>task(async ()=>{
+  const data=await api('export');
+  if(JSON.stringify(data.homography)!==JSON.stringify(session.calibration.H))
+    throw Error('服务端标定已改变，请刷新后核对再导出。');
+  download('radarcamcalib_'+(session.point_source==='example'?'example_':'')+'calibration.json',data);
+  log('已生成标定 JSON。含点对、矩阵和拟合误差，不含原始图像。');
+});
+
+function windowSpec(){
+  const start=input('startFrame'), step=input('stepFrame');
+  const end=$('endFrame').value===''?session.frames:input('endFrame');
+  const count=Math.ceil((end-start)/step);
+  let issue='';
+  if(!session.frames)issue='请先加载数据集。无标定时可查看雷达轨迹和观测范围。';
+  else if(![start,end,step].every(Number.isSafeInteger) || step<1 || start<0 || end>session.frames || start>=end)
+    issue='请使用整数：0 ≤ 起始帧 < 结束帧 ≤ '+session.frames+'，步长至少为 1。';
+  else if(count>2000)issue='将采样 '+count+' 帧，请缩短窗口或将步长调至 '+Math.ceil((end-start)/2000)+' 以上。';
+  else if(dirty())issue='阈值已改变，请先重新计算标定。';
+  put('windowHint',issue || '共采样 '+count+' 帧 · '+(usable()?'双流可比帧关联与雷达覆盖':'尚无标定，仅分析雷达轨迹与观测范围'));
+  $('windowHint').classList.toggle('bad',!!issue && !!session.frames);
+  return issue ? null : {start,end,step};
+}
+function clearAnalysis(){
+  analysis=null;put('analysisError','');$('report').hidden=true;$('showTraces').checked=false;
+  fit(true);drawBev();
+}
+for(const id of ['startFrame','endFrame','stepFrame']) $(id).oninput=()=>{
+  clearAnalysis();controls();
+};
+function metric(title,val){
+  const el=document.createElement('div');
+  el.className='metric';
+  const name=document.createElement('span'), value=document.createElement('b');
+  name.textContent=title;value.textContent=val;value.className='value';
+  el.append(name,value);$('results').append(el);
+}
+function report(data){
+  const {metrics:m, window:w, paired}=data;
+  const cells=data.effective_area?.stats;
+  const reference=usable() && (paired?.vision ?? m.vision)>0;
+  $('report').hidden=false;
+  put('rangeLabel','窗口 ['+w.start+', '+w.end+') · 步长 '+w.step+
+    (paired?' · 双流可比 '+paired.frames+' 帧（雷达 '+paired.radar+' / 视觉 '+paired.vision+' 个目标）':''));
+  $('results').replaceChildren();
+  metric('全部雷达 / 视觉',m.radar+' / '+m.vision);
+  metric('关联对数',reference?m.matched:'—');
+  metric('视觉匹配比例',percent(m.radar_recall));
+  metric('雷达未匹配比例',percent(m.radar_fp_rate));
+  metric('关联平均偏差 / m',number(m.mean_bev_error));
+  put('counts','雷达轨迹 '+Object.keys(data.radar_tracks).length+' · 观测区域 '+(data.coverage?.range_polygons?.length || 0)+
+    (cells?' · 观测网格 '+cells.observed_cells+' / 有效 '+cells.effective_cells+' / 疑似盲区 '+cells.blind_zone_cells:''));
+  put('scope',(reference?'比例仅按可比帧统计，视觉检测为参考，不是独立真值。':
+    '没有标定或可比较的视觉检测，不能评估关联一致性。')+
+    ' BEV 叠加：金色为雷达轨迹与观测范围，蓝色为视觉轨迹，绿色为有效区，红色为疑似盲区。');
+}
+$('analyzeBtn').onclick=()=>task(async ()=>{
+  put('analyzeBtn','分析中…');put('analysisError','');
+  try{
+    analysis=await api('analyze',windowSpec());
+    report(analysis);
+    $('showTraces').checked=true;
+    fit(true);drawBev();
+    log('分析完成，BEV 已叠加当前窗口的轨迹与覆盖范围。');
+  }catch(err){put('analysisError',err.message);throw err;}
+  finally{put('analyzeBtn','分析窗口');}
+},'正在分析窗口…');
+$('exportAnalysis').onclick=()=>download('radarcamcalib_analysis.json',analysis);
+connect();
 </script>
-</body></html>
+</body>
+</html>

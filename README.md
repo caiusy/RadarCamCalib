@@ -13,7 +13,7 @@ and effective detection area analysis.
 |:---:|:---:|
 | ![browser workbench](assets/web_workbench.png) | ![playback](assets/playback_preview.png) |
 
-上方为标定工作台和轨迹回放示例。实际页面由浏览器 Canvas 渲染，不代表 ES-MEOT 留出标定结果。
+左图使用仓库生成的模拟数据，右图为轨迹回放示意。二者都不是 ES-MEOT 实测验证结果。
 
 ### 轻量 Web 工作台
 
@@ -22,19 +22,24 @@ and effective detection area analysis.
 `evaluation/` 和 `range_estimation/` 算法层继续复用。当前帧在服务端按需读取，
 数据集不会复制进仓库或上传到 Git。
 
+**仅用于本人可信的本地数据。** ES-MEOT 的对象数组使用 NumPy pickle 反序列化，不能打开未知来源的 NPY。不向公网或局域网开放服务；这个工作台没有用户鉴权，多标签页共用同一会话。
+
 ```bash
 pip install -r requirements.txt
 python main.py --host 127.0.0.1 --port 8765
 ```
 
-如果直接启动时已知 ES-MEOT 文件，可附带可信 ByteTrack 和视频路径；也可以在页面左侧填写：
+已有 ES-MEOT 时，先在数据所在机器上预检，再去掉 `--check-dataset` 启动。视频和 ByteTrack 均可省略；只有雷达时可以查看轨迹和覆盖，不能验证跨传感器关联。
 
 ```bash
-python main.py --host 127.0.0.1 --port 8765 \
-  --dataset-root /home/caius/datasets/es-meot \
-  --camera-tracks /home/caius/datasets/es-meot/output-keypoints-ByteTrack.npy \
-  --video /home/caius/datasets/es-meot/video.mp4
+ROOT=/path/to/es-meot
+python main.py --check-dataset --dataset-root "$ROOT" \
+  --camera-tracks "$ROOT/output-keypoints-ByteTrack.npy" --video "$ROOT/video.mp4"
+python main.py --dataset-root "$ROOT" \
+  --camera-tracks "$ROOT/output-keypoints-ByteTrack.npy" --video "$ROOT/video.mp4"
 ```
+
+预检不启动 HTTP 服务。标准输出的 JSON 只包含来源、计数、图像宽高和缺失通道，不含图像、路径或目标 ID。检查首帧、中间帧和末帧，样本中雷达或已声明的通道缺失时退出码为 1。`null` 为缺失或不可读，`0` 为已读取但无目标。清单引用数或视频帧数不是全量解码结果；按索引对齐也不能证明时钟同步。
 
 远程 WSL 使用 SSH 隧道访问：
 
@@ -43,7 +48,7 @@ ssh -N -L 8765:127.0.0.1:8765 caius-wsl
 # 浏览器打开 http://127.0.0.1:8765
 ```
 
-在页面左侧输入远程服务器上的数据集目录；同步数据使用 `sync/`，ES-MEOT 原生数据
+在页面输入服务端的数据集目录；同步数据使用 `sync/`，ES-MEOT 原生数据
 可由 `data/workbench_dataset.py` 读取 `radarTrack.npy` 和视频帧。交互步骤是：
 BEV 点击雷达目标 → 相机点击对应底边中心 → 计算 Homography → 检查误差 → 导出 JSON。
 左/右方向键可逐帧回放，`分析窗口` 会输出轨迹、关联指标和有效覆盖分析。
@@ -125,7 +130,8 @@ python tools/auto_test_evaluation.py --dataset mock_dataset
 ### 运行测试
 
 ```bash
-python -m unittest discover -s tests -v
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
 ### ES-MEOT 互操作与时间拟合
@@ -312,63 +318,42 @@ graph TD
 
 1. **分层解耦** — `data/` `calibration/` `trajectory/` `range_estimation/` `camera/` `vision/` `association/` `evaluation/` 无界面依赖，可独立 import 和测试
 2. **浏览器工作流** — 点对标定 / 轨迹回放 / 雷达-视觉关联通过 Canvas 和 JSON API 完成
-3. **轨迹 DB 缓存** — 同一数据集不会重复加载，通过 dataset hash 判断
+3. **按窗口分析** — 浏览器只分析明确指定的帧窗口，轨迹数据库工具可单独使用
 4. **中文兼容** — 雷达 JSON 中文类别 (`机动车` `行人` `非机动车`) 自动映射为英文
 
 ---
 
 ## 操作流程 / Workflow
 
-### 1. 点对标定模式 (Point Pair Mode)
+### 1. 先核对来源，再拟合
 
-```
-📂 Load Sync JSON → 选择数据集根目录
-     ↓
-🎯 Click Radar Point → 在图像上点击绿色雷达投影点
-     ↓
-📍 Click Image Point → 点击对应的实际图像位置
-     ↓
-重复 4~10 次 → 收集足够的点对
-     ↓
-📐 Compute H → 计算 Homography 矩阵 (RANSAC)
-     ↓
-💾 Save → 导出标定结果 JSON
-```
+- **没有数据集**：用 `data/supplemental/calibration_points_example.json` 验证导入、拟合和导出。它是作者制作的 8 对示例点，不能套到任意实测视频上。
+- **有同步清单**：输入包含 `sync/` 的根目录。带 `mock_dataset_config.json` 的目录标为 `mock`，其他标为 `sync`。该标签描述文件布局，不验证采集真实性。
+- **有原生 ES-MEOT**：根目录内有 `radarTrack.npy` 且没有指定的同步目录。使用横向 x、前向 z 作为地面坐标，页面统一按 x/y（米）显示。核对录像、检测框和雷达帧的时间关系，不要直接假设第 i 帧已同步。
 
-### 2. 轨迹回放模式 (Trajectory Mode)
+在 BEV 选雷达点，在相机图选择同一目标的底边中心。至少要有四对不同且不共线的点，尽量覆盖近远和左右。四对恰好够解单应矩阵，不能凭它们接近零的残差判断精度。先查看内点和逐行残差，再检查异常对应关系。点对改动会清除原拟合，重新计算后才能导出。
 
-```
-📂 Load Sync JSON → 加载数据集
-     ↓
-🔍 Switch to Trajectory Mode → 自动加载所有帧到 SQLite DB
-     ↓
-★ All Targets → 查看所有目标轨迹
-     ↓
-🔗 R{id}↔C{id} → 选择匹配的雷达-相机轨迹对
-     ↓
-▶ Play → 回放轨迹动画
-```
+### 2. 读懂误差与关联
 
-### 3. 雷达-视觉关联模式 (Association Mode) 🆕
+`quality.scope=fit_only`：均值为 RANSAC 内点均值，P95 和最大误差覆盖全部点对，阈值和误差单位均为像素。这些不是独立验证误差。导出文件包含坐标和拟合结果，仍应按项目数据管理。
 
-```
-📐 Compute H → 先完成 Homography 标定
-     ↓
-🔗 Switch to Association Mode → 自动加载当前帧视觉检测
-     ↓
-图像叠加显示:
-  - 绿色 bbox = 视觉检测框
-  - 蓝色圆 = 雷达投影点
-  - 黄色线 = 匹配连线 + 代价值
-     ↓
-BEV 叠加显示:
-  - 圆形 = 雷达 BEV 点
-  - 菱形 = 视觉反投影 BEV 点
-     ↓
-状态栏: 匹配数 | 未匹配雷达 | 未匹配视觉
-     ↓
-滑动帧导航 → 自动刷新关联结果
-```
+窗口分析使用半开区间 `[start, end)`，默认步长 1，单次最多 2,000 个采样帧。`metrics.radar/vision` 是所有可读取目标计数；`paired` 仅统计两个通道均可读取的帧，空检测可计入，缺失文件不记为检测失败。
+
+- `radar_recall` = 匹配数 / `paired.vision`，`radar_fp_rate` = 1 − 匹配数 / `paired.radar`。后者只是**未匹配雷达比例**，不是用人工真值测得的误报率。未拟合、没有视觉参考或分母为零时对应指标为 `null`。
+- 有效区域和盲区以视觉框底边中心的反投影格为基准。匹配前后即使跨格，同一个视觉观测也只在原格中计算一次。雷达观测范围仍以实际雷达坐标计数。低样本格不标为盲区。
+
+### 3. 本地 JSON API
+
+| 方法 | 路径 | 内容 |
+|---|---|---|
+| GET | `/api/health`、`/api/session` | 服务状态、当前会话与 `source`、`point_source` |
+| POST | `/api/load` | `dataset_root`，可选 `sync_folder`、`camera_tracks`、`video`；首帧预览成功才替换会话 |
+| GET | `/api/frame?index=0` | 切换帧；`available` 区分缺测与有效空帧，`reference_time` 是雷达或同步清单参考时间，不是相机采集时钟 |
+| POST | `/api/points` | 一对 `radar_point: {x,y}` 与 `image_point: {u,v}` |
+| POST | `/api/points/replace`、`/api/points/clear` | 替换为 `matched_points` 列表或清空。旧文件中的残差、内点标记不会复用 |
+| POST | `/api/calibrate` | `ransac_threshold` 正数，默认 5 px |
+| POST | `/api/analyze` | 整数 `start`、`end`、`step`，按窗口返回轨迹、匹配和覆盖统计 |
+| GET | `/api/export` | 当前有效拟合的 H、逆矩阵、点对、来源与误差 |
 
 ### 4. CLI 自动化测试
 
