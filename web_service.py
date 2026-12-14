@@ -32,13 +32,14 @@ def analyze(dataset, session, start=0, end=None, step=1):
     totals = {"radar": 0, "vision": 0, "matched": 0}
     paired = {"frames": 0, "radar": 0, "vision": 0}
     errors = []
+    point_return_scope = getattr(dataset, "point_return_scope", False)
     for i in range(start, end, step):
         radar, vision = dataset.observations(i)
         comparable = radar is not None and vision is not None
         radar, vision = radar or [], vision or []
         rp = np.asarray([[r.x, r.y] for r in radar], dtype=float).reshape(-1, 2)
         points.extend(rp.tolist())
-        for obj in radar:
+        for obj in (() if point_return_scope else radar):
             radar_tracks.setdefault(str(obj.track_id), []).append([i, obj.x, obj.y])
         totals["radar"] += len(radar)
         totals["vision"] += len(vision)
@@ -47,7 +48,7 @@ def analyze(dataset, session, start=0, end=None, step=1):
         paired["frames"] += 1
         paired["radar"] += len(radar)
         paired["vision"] += len(vision)
-        if session.H is not None:
+        if session.H is not None and not point_return_scope:
             result = associate_radar_vision(radar, vision, session.H, session.H_inv)
             totals["matched"] += result.num_matches
             errors.extend(m.bev_distance for m in result.matches)
@@ -58,7 +59,7 @@ def analyze(dataset, session, start=0, end=None, step=1):
             for obj, xy in zip(vision, cp):
                 camera_tracks.setdefault(str(obj.track_id), []).append([i, float(xy[0]), float(xy[1])])
     coverage = estimate_radar_range(np.asarray(points, dtype=float).reshape(-1, 2)) if points else None
-    has_reference = session.H is not None and paired["vision"] > 0
+    has_reference = not point_return_scope and session.H is not None and paired["vision"] > 0
     effective = (compute_effective_detection_area(all_matches, all_vision, all_radar, session.H_inv)
                  if has_reference else None)
     return {"window": {"start": start, "end": end, "step": step},
@@ -67,4 +68,5 @@ def analyze(dataset, session, start=0, end=None, step=1):
                 **totals, "radar_recall": totals["matched"] / paired["vision"] if has_reference else None,
                 "radar_fp_rate": (paired["radar"] - totals["matched"]) / paired["radar"] if paired["radar"] and has_reference else None,
                 "mean_bev_error": float(np.mean(errors)) if errors else None,
-            }, "metric_scope": "association consistency on readable paired frames; camera detections are a reference, not independent ground truth"}
+            }, "metric_scope": ("radar power returns only; no object association or trajectories" if point_return_scope else
+                                "association consistency on readable paired frames; camera detections are a reference, not independent ground truth")}

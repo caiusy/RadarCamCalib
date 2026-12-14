@@ -27,6 +27,8 @@ import numpy as np
 from calibration.calibration_session import CalibrationSession
 from calibration.projector import project_radar_to_image
 from data.data_models import MatchedPoint
+from data.demo_workbench import SyntheticWorkbenchDataset
+from data.boreas_workbench import BoreasWorkbenchDataset, FILE as BOREAS_MANIFEST
 from data.workbench_dataset import WorkbenchDataset
 
 
@@ -68,6 +70,14 @@ def _point(item: dict) -> MatchedPoint:
     return MatchedPoint(*(_number(v, k) for v, k in zip(values, ("x", "y", "u", "v"))))
 
 
+def _open_dataset(root, sync_folder="sync", camera_tracks=None, video=None):
+    if (Path(root).expanduser() / BOREAS_MANIFEST).is_file():
+        if camera_tracks or video:
+            raise ValueError("The Boreas manifest already selects its per-frame images")
+        return BoreasWorkbenchDataset(root)
+    return WorkbenchDataset(root, sync_folder=sync_folder, camera_tracks=camera_tracks, video=video)
+
+
 class CalibrationApp:
     """In-memory state for one browser session.
 
@@ -78,7 +88,7 @@ class CalibrationApp:
 
     def __init__(self):
         self.lock = threading.RLock()
-        self.dataset: WorkbenchDataset | None = None
+        self.dataset: WorkbenchDataset | SyntheticWorkbenchDataset | BoreasWorkbenchDataset | None = None
         self.dataset_root: Path | None = None
         self.current_index = -1
         self.session = CalibrationSession()
@@ -91,12 +101,22 @@ class CalibrationApp:
             raise ValueError("dataset_root is required")
         if any(path is not None and not isinstance(path, (str, Path)) for path in (camera_tracks, video)):
             raise ValueError("Expected local paths for camera tracks and video")
+        return self._activate(_open_dataset(root, sync_folder, camera_tracks, video))
+
+    def load_demo(self) -> dict:
+        dataset = SyntheticWorkbenchDataset()
+        return self._activate(dataset, example_points=dataset.starter_pairs())
+
+    def _activate(self, dataset, *, example_points=None):
         # Stage the first frame before discarding a previously usable dataset and fit.
         staged = CalibrationApp()
-        staged.dataset = WorkbenchDataset(root, sync_folder=sync_folder, camera_tracks=camera_tracks, video=video)
+        staged.dataset = dataset
         staged.dataset_root = staged.dataset.root
         staged.current_index = staged.dataset.current_index
         try:
+            if example_points:
+                staged.session.set_points([_point(point) for point in example_points])
+                staged.point_source = "example"
             preview = staged.snapshot()
             json.dumps(preview, default=_json_default, allow_nan=False)
         except Exception:
@@ -109,12 +129,12 @@ class CalibrationApp:
             self.dataset_root = staged.dataset_root
             self.current_index = staged.current_index
             self.session = staged.session
-            self.point_source = None
+            self.point_source = staged.point_source
             self.last_error = None
             return preview
 
     def _frame(self, index: int | None = None) -> dict:
-        if self.dataset is None or self.dataset_root is None:
+        if self.dataset is None:
             return {"index": -1, "total": 0, "image": None, "radar": [], "vision": []}
         if index is not None:
             index = max(0, min(int(index), self.dataset.num_frames - 1))
@@ -140,6 +160,9 @@ class CalibrationApp:
                 }
                 radar_items.append(item)
                 points.append([obj.x, obj.y])
+        if hasattr(self.dataset, "radar_metadata"):
+            for item, metadata in zip(radar_items, self.dataset.radar_metadata(self.current_index)):
+                item.update(metadata)
         projected = None
         if self.session.H is not None and points:
             projected = project_radar_to_image(np.asarray(points, dtype=float), self.session.H)
@@ -159,9 +182,11 @@ class CalibrationApp:
             "total": self.dataset.num_frames,
             "batch": self.current_index,
             "reference_time": {
-                "source": "radar" if self.dataset.native else "sync_manifest",
+                "source": getattr(self.dataset, "time_source", "radar" if self.dataset.native else "sync_manifest"),
                 "value": self.dataset.timestamp(self.current_index),
+                **({"unit": self.dataset.time_unit} if hasattr(self.dataset, "time_unit") else {}),
             },
+            **({"timing": self.dataset.timing(self.current_index)} if hasattr(self.dataset, "timing") else {}),
             "available": {"radar": radar_objects is not None, "vision": vision_objects is not None,
                           "image": image_payload is not None},
             "image": image_payload,
@@ -233,6 +258,8 @@ class CalibrationApp:
 
     def compute(self, threshold: float = 5.0) -> dict:
         with self.lock:
+            if getattr(self.dataset, "point_return_scope", False):
+                raise ValueError("Boreas power returns are a projection reference, not independent calibration points")
             candidate = CalibrationSession(_number(threshold, "ransac_threshold"))
             candidate.set_points(self.session.matched_points)
             candidate.compute()
@@ -352,6 +379,8 @@ class Handler(BaseHTTPRequestHandler):
             payload = self._body()
             if parsed.path != "/api/points/replace" and not isinstance(payload, dict):
                 raise ValueError("Expected a JSON object")
+            if parsed.path == "/api/demo":
+                return self._json(self.app.load_demo())
             if parsed.path == "/api/load":
                 return self._json(self.app.load(payload["dataset_root"], payload.get("sync_folder", "sync"),
                                                 payload.get("camera_tracks"), payload.get("video")))
@@ -395,7 +424,7 @@ def main(argv=None) -> int:
         try:
             # Keep reader diagnostics on stderr so stdout is a single JSON report.
             with contextlib.redirect_stdout(sys.stderr):
-                dataset = WorkbenchDataset(args.dataset_root, args.sync_folder, args.camera_tracks, args.video)
+                dataset = _open_dataset(args.dataset_root, args.sync_folder, args.camera_tracks, args.video)
                 with contextlib.closing(dataset):
                     report = dataset.probe()
             print(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2))
